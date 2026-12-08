@@ -54,6 +54,8 @@ jobs:
             -DENABLE_VST=OFF -DENABLE_BROWSER=ON -DENABLE_WEBSOCKET=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
             -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_HEVC=ON -DENABLE_VIRTUALCAM=ON
           cmake --build --preset windows-x64 --config RelWithDebInfo --parallel
+          # the browser source's page process is only built on demand by OBS's own UI
+          cmake --build --preset windows-x64 --config RelWithDebInfo --parallel --target obs-browser-helper
           # runtime (obs.dll, plugins, data) ...
           cmake --install build_x64 --config RelWithDebInfo --prefix C:\obs
           # ... and headers + import libraries + CMake package (excluded from the default install)
