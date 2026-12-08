@@ -39,7 +39,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: C:\obs
-          key: libobs-${{ env.OBS_VERSION }}-win-x64-v3
+          key: libobs-${{ env.OBS_VERSION }}-win-x64-v4
 
       - name: Build libobs ${{ env.OBS_VERSION }}
         if: steps.obs-cache.outputs.cache-hit != 'true'
@@ -51,7 +51,7 @@ jobs:
           cd C:\obs-src
           cmake --preset windows-x64 `
             -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF -DENABLE_VLC=OFF `
-            -DENABLE_VST=OFF -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
+            -DENABLE_VST=OFF -DENABLE_BROWSER=ON -DENABLE_WEBSOCKET=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
             -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_HEVC=ON -DENABLE_VIRTUALCAM=ON
           cmake --build --preset windows-x64 --config RelWithDebInfo --parallel
           # runtime (obs.dll, plugins, data) ...
