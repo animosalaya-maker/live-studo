@@ -449,6 +449,8 @@ obs_source_t *ObsCore::addSource(const char *typeId, const QString &name, obs_da
 	OBSSourceAutoRelease src = obs_source_create(typeId, unique.toUtf8().constData(), settings, nullptr);
 	if (!src)
 		return nullptr;
+	if (isMicType(typeId) && Settings::get().flag("audio/enhance_mic", true))
+		enhanceVoice(src);
 	addExistingSource(src);
 	return src.Get(); // kept alive by the scenes it was added to
 }
@@ -506,6 +508,74 @@ std::vector<obs_source_t *> ObsCore::globalAudio() const
 	return out;
 }
 
+bool ObsCore::isMicType(const char *typeId)
+{
+	return typeId && (strcmp(typeId, micAudioId()) == 0 || strcmp(typeId, "alsa_input_capture") == 0 ||
+			  strcmp(typeId, "jack_input_client") == 0);
+}
+
+static bool hasFilterOfType(obs_source_t *source, const char *unversionedId)
+{
+	struct Search {
+		const char *id;
+		bool found;
+	} search{unversionedId, false};
+	obs_source_enum_filters(
+		source,
+		[](obs_source_t *, obs_source_t *filter, void *param) {
+			auto *s = static_cast<Search *>(param);
+			const char *id = obs_source_get_unversioned_id(filter);
+			if (id && strcmp(id, s->id) == 0)
+				s->found = true;
+		},
+		&search);
+	return search.found;
+}
+
+int ObsCore::enhanceVoice(obs_source_t *source)
+{
+	if (!source)
+		return 0;
+	struct Step {
+		const char *unversioned;
+		const char *id;
+		const char *name;
+		void (*fill)(obs_data_t *);
+	};
+	const Step steps[] = {
+		{"noise_suppress_filter", "noise_suppress_filter_v2", "إزالة الضجيج",
+		 [](obs_data_t *s) {
+			 obs_data_set_string(s, "method", "rnnoise"); // learned model: keeps the voice, drops fans and keyboards
+		 }},
+		{"compressor_filter", "compressor_filter", "موازنة الصوت",
+		 [](obs_data_t *s) {
+			 obs_data_set_double(s, "ratio", 4.0);
+			 obs_data_set_double(s, "threshold", -20.0);
+			 obs_data_set_int(s, "attack_time", 6);
+			 obs_data_set_int(s, "release_time", 60);
+			 obs_data_set_double(s, "output_gain", 4.0);
+		 }},
+		{"limiter_filter", "limiter_filter", "منع التشويش",
+		 [](obs_data_t *s) {
+			 obs_data_set_double(s, "threshold", -3.0);
+			 obs_data_set_int(s, "release_time", 60);
+		 }},
+	};
+	int added = 0;
+	for (const Step &st : steps) {
+		if (hasFilterOfType(source, st.unversioned))
+			continue;
+		OBSDataAutoRelease settings = obs_data_create();
+		st.fill(settings);
+		OBSSourceAutoRelease filter = obs_source_create_private(st.id, st.name, settings);
+		if (!filter)
+			continue;
+		obs_source_filter_add(source, filter);
+		added++;
+	}
+	return added;
+}
+
 obs_source_t *ObsCore::addGlobalAudio(const char *typeId, const QString &name, const char *deviceId)
 {
 	for (int ch = kFirstAudioChannel; ch <= kLastAudioChannel; ch++) {
@@ -520,6 +590,8 @@ obs_source_t *ObsCore::addGlobalAudio(const char *typeId, const QString &name, c
 		if (!src)
 			return nullptr;
 		obs_set_output_source(ch, src);
+		if (isMicType(typeId) && Settings::get().flag("audio/enhance_mic", true))
+			enhanceVoice(src);
 		emit audioSourcesChanged();
 		return src.Get();
 	}

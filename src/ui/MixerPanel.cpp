@@ -241,6 +241,13 @@ void MixerStrip::showMenu()
 	OBSSource src = m_source;
 	menu.addAction(QStringLiteral("الجهاز والخصائص…"), this, [this, src]() { (new PropertiesDialog(src, window()))->show(); });
 	menu.addAction(QStringLiteral("فلاتر الصوت…"), this, [this, src]() { (new FiltersDialog(src, window()))->show(); });
+	menu.addAction(QStringLiteral("تحسين الصوت بكبسة وحدة"), this, [this, src]() {
+		const int added = ObsCore::enhanceVoice(src);
+		QMessageBox::information(window(), QStringLiteral("تحسين الصوت"),
+					 added > 0 ? QStringLiteral("انضاف إزالة الضجيج وموازنة الصوت ومنع التشويش. "
+								    "بتقدر تعدّلهن من «فلاتر الصوت».")
+						   : QStringLiteral("هالصوت محسّن من قبل."));
+	});
 	menu.addAction(QStringLiteral("إعادة تسمية…"), this, [this, src]() {
 		bool ok = false;
 		const QString name = QInputDialog::getText(this, QStringLiteral("إعادة تسمية"), QStringLiteral("الاسم"),

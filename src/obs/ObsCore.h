@@ -73,6 +73,10 @@ public:
 	// ---- audio ----------------------------------------------------------
 	// Global audio devices (desktop audio, mics...) on output channels 1..5.
 	std::vector<obs_source_t *> globalAudio() const;
+	// Voice chain for a microphone: noise suppression (RNNoise), compressor,
+	// limiter. Filters it already has are left alone. Returns how many were added.
+	static int enhanceVoice(obs_source_t *source);
+	static bool isMicType(const char *typeId);
 	obs_source_t *addGlobalAudio(const char *typeId, const QString &name, const char *deviceId = "default");
 	void removeGlobalAudio(obs_source_t *source);
 	// Audio sources the mixer should show: global + current scene sources with audio.

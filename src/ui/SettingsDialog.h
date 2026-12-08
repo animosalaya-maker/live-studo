@@ -48,6 +48,7 @@ private:
 
 	// general
 	QComboBox *m_language;
+	QCheckBox *m_enhanceMic;
 	QComboBox *m_font;
 	QString m_originalFont;
 	QComboBox *m_theme;

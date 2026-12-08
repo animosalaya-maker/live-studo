@@ -495,6 +495,9 @@ QWidget *SettingsDialog::pageAudio()
 	m_channels = combo({{QStringLiteral("ستيريو"), "stereo"}, {QStringLiteral("مونو"), "mono"}}, s.text("audio/channels", "stereo"));
 	form->addRow(QStringLiteral("معدل العيّنة"), m_sampleRate);
 	form->addRow(QStringLiteral("القنوات"), m_channels);
+	m_enhanceMic = new QCheckBox(QStringLiteral("حسّن صوت أي مايك جديد تلقائياً (إزالة ضجيج + موازنة + منع تشويش)"));
+	m_enhanceMic->setChecked(s.flag("audio/enhance_mic", true));
+	form->addRow(m_enhanceMic);
 	form->addRow(hint(QStringLiteral("المايك وصوت الكمبيوتر وأجهزتهم وفلاترهم بتنعدّل من خلاط الصوت، من زر القائمة وزر الفلاتر تحت كل صوت. "
 					 "تغيير معدل العيّنة بيتطبّق بعد إعادة تشغيل البرنامج.")));
 	return scrollPage(w);
@@ -620,6 +623,7 @@ void SettingsDialog::save()
 	s.setValue("record/format", m_recFormat->currentData());
 	s.setValue("record/canvas", m_recCanvas->currentData());
 	s.setValue("record/quality", m_recQuality->currentData());
+	s.setValue("audio/enhance_mic", m_enhanceMic->isChecked());
 	s.setValue("record/replay_seconds", m_replaySeconds->value());
 
 	s.setValue("audio/sample_rate", m_sampleRate->currentData());
