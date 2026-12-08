@@ -1,0 +1,122 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  OBS_VERSION: 30.2.3
+  QT_VERSION: 6.7.3
+
+jobs:
+  # Quick check that everything compiles (Ubuntu's libobs + Qt).
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ libobs-dev qt6-base-dev libx11-dev libgl-dev
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build
+
+  # The real Windows app + installer.
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      # libobs (+ its plugins and FFmpeg/x264/CEF dependencies) is built from
+      # the OBS Studio sources once and cached.
+      - name: Cache libobs
+        id: obs-cache
+        uses: actions/cache@v4
+        with:
+          path: C:\obs
+          key: libobs-${{ env.OBS_VERSION }}-win-x64-v1
+
+      - name: Build libobs ${{ env.OBS_VERSION }}
+        if: steps.obs-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch $env:OBS_VERSION --recursive --shallow-submodules https://github.com/obsproject/obs-studio.git C:\obs-src
+          cd C:\obs-src
+          cmake --preset windows-x64 `
+            -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF -DENABLE_VLC=OFF `
+            -DENABLE_VST=OFF -DENABLE_BROWSER=ON -DENABLE_BROWSER_PANELS=OFF -DENABLE_WEBSOCKET=OFF `
+            -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_HEVC=ON -DENABLE_VIRTUALCAM=ON
+          cmake --build --preset windows-x64 --config RelWithDebInfo --parallel
+          cmake --install build_x64 --config RelWithDebInfo --prefix C:\obs
+          # the dependency folder (FFmpeg, x264, ...) is needed to configure live.studio
+          $deps = Get-ChildItem C:\obs-src\.deps -Directory | Where-Object { $_.Name -like 'obs-deps-20*' } | Select-Object -First 1
+          Copy-Item $deps.FullName C:\obs\deps -Recurse
+
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2019_64
+          cache: true
+
+      - name: Build live.studio
+        shell: pwsh
+        env:
+          LS_GOOGLE_CLIENT_ID: ${{ secrets.LS_GOOGLE_CLIENT_ID }}
+          LS_GOOGLE_CLIENT_SECRET: ${{ secrets.LS_GOOGLE_CLIENT_SECRET }}
+          LS_TWITCH_CLIENT_ID: ${{ secrets.LS_TWITCH_CLIENT_ID }}
+          LS_FACEBOOK_APP_ID: ${{ secrets.LS_FACEBOOK_APP_ID }}
+          LS_FACEBOOK_CLIENT_TOKEN: ${{ secrets.LS_FACEBOOK_CLIENT_TOKEN }}
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_PREFIX_PATH=C:/obs;C:/obs/deps;$env:QT_ROOT_DIR" `
+            "-DLS_GOOGLE_CLIENT_ID=$env:LS_GOOGLE_CLIENT_ID" `
+            "-DLS_GOOGLE_CLIENT_SECRET=$env:LS_GOOGLE_CLIENT_SECRET" `
+            "-DLS_TWITCH_CLIENT_ID=$env:LS_TWITCH_CLIENT_ID" `
+            "-DLS_FACEBOOK_APP_ID=$env:LS_FACEBOOK_APP_ID" `
+            "-DLS_FACEBOOK_CLIENT_TOKEN=$env:LS_FACEBOOK_CLIENT_TOKEN"
+          cmake --build build --config RelWithDebInfo --parallel
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $pkg = "$pwd\dist\package"
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          # libobs runtime layout: bin\64bit, obs-plugins\64bit, data
+          Copy-Item C:\obs\bin $pkg -Recurse
+          Copy-Item C:\obs\obs-plugins $pkg -Recurse
+          Copy-Item C:\obs\data $pkg -Recurse
+          Copy-Item build\RelWithDebInfo\live.studio.exe "$pkg\bin\64bit\"
+          Copy-Item build\RelWithDebInfo\live.studio.pdb "$pkg\bin\64bit\" -ErrorAction SilentlyContinue
+          # OBS's own UI-only plugins are not needed
+          Remove-Item "$pkg\obs-plugins\64bit\frontend-tools.*","$pkg\obs-plugins\64bit\obs-websocket.*" -ErrorAction SilentlyContinue
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-compiler-runtime --no-opengl-sw --no-system-d3d-compiler `
+            --translations ar,en "$pkg\bin\64bit\live.studio.exe"
+          Invoke-WebRequest https://aka.ms/vs/17/release/vc_redist.x64.exe -OutFile dist\vc_redist.x64.exe
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path CMakeLists.txt -Pattern 'project\(live-studio VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DSourceDir=$pwd\dist\package" "/DAppVersion=$ver" installer\live-studio.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live.studio-windows-installer
+          path: installer/output/*.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live.studio-windows-portable
+          path: dist/package
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer/output/*.exe

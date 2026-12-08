@@ -1,0 +1,69 @@
+#pragma once
+
+#include <QDialog>
+#include <QHash>
+
+class QCheckBox;
+class QComboBox;
+class QKeySequenceEdit;
+class QLineEdit;
+class QListWidget;
+class QPlainTextEdit;
+class QSpinBox;
+class QStackedWidget;
+class QVBoxLayout;
+class Platform;
+
+// Every setting, grouped in pages like OBS: General, Accounts, Stream,
+// Output, Recording, Audio, Video, Hotkeys, Advanced.
+class SettingsDialog : public QDialog {
+	Q_OBJECT
+
+public:
+	enum Page { General, Accounts, Stream, Output, Recording, Audio, Video, Hotkeys, Advanced };
+
+	explicit SettingsDialog(QWidget *parent = nullptr);
+	void showPage(Page p);
+
+signals:
+	void hotkeysChanged();
+
+private:
+	QWidget *pageGeneral();
+	QWidget *pageAccounts();
+	QWidget *pageStream();
+	QWidget *pageOutput();
+	QWidget *pageRecording();
+	QWidget *pageAudio();
+	QWidget *pageVideo();
+	QWidget *pageHotkeys();
+	QWidget *pageAdvanced();
+	QWidget *accountRow(Platform *p);
+	void addPage(const QString &name, QWidget *page);
+	void save();
+
+	QListWidget *m_nav;
+	QStackedWidget *m_pages;
+
+	// general
+	QComboBox *m_language;
+	QCheckBox *m_confirmStart, *m_confirmStop, *m_recordWithStream;
+	// stream
+	QLineEdit *m_title;
+	QPlainTextEdit *m_description;
+	QComboBox *m_privacy;
+	// output
+	QComboBox *m_encoder, *m_x264Preset;
+	QSpinBox *m_bitrateWide, *m_bitrateTall, *m_audioBitrate, *m_keyint, *m_retries, *m_retryDelay;
+	QCheckBox *m_reconnect, *m_lowLatency;
+	// recording
+	QLineEdit *m_recPath;
+	QComboBox *m_recFormat, *m_recCanvas;
+	QSpinBox *m_replaySeconds;
+	// audio
+	QComboBox *m_sampleRate, *m_channels;
+	// video
+	QComboBox *m_wideBase, *m_wideOut, *m_tallBase, *m_tallOut, *m_fps, *m_scale;
+	// hotkeys
+	QHash<QString, QKeySequenceEdit *> m_hotkeys;
+};

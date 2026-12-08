@@ -1,0 +1,397 @@
+#include "MainWindow.h"
+
+#include "ControlsPanel.h"
+#include "MixerPanel.h"
+#include "PreviewWidget.h"
+#include "ScenesPanel.h"
+#include "SettingsDialog.h"
+#include "SourcesPanel.h"
+#include "Theme.h"
+#include "TransitionsPanel.h"
+#include "app/Settings.h"
+#include "obs/OutputManager.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QCloseEvent>
+#include <QDesktopServices>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QShortcut>
+#include <QSplitter>
+#include <QStatusBar>
+#include <QTimer>
+#include <QToolButton>
+#include <QUrl>
+#include <QVBoxLayout>
+#include <cstring>
+#include <util/platform.h>
+
+MainWindow::MainWindow()
+{
+	setWindowTitle("live.studio");
+	setMinimumSize(1100, 700);
+
+	auto *central = new QWidget();
+	auto *root = new QVBoxLayout(central);
+	root->setContentsMargins(8, 6, 8, 4);
+	root->setSpacing(6);
+	root->addWidget(buildCanvasBar());
+
+	// previews
+	m_previewArea = new QWidget();
+	auto *ph = new QHBoxLayout(m_previewArea);
+	ph->setContentsMargins(0, 0, 0, 0);
+	ph->setSpacing(8);
+	m_wide = new PreviewWidget(Canvas::Wide);
+	m_tall = new PreviewWidget(Canvas::Tall);
+	// 16:9 on the left, 9:16 on the right, as in the design, whatever the UI direction
+	m_previewArea->setLayoutDirection(Qt::LeftToRight);
+	ph->addWidget(m_wide, 76);
+	ph->addWidget(m_tall, 24);
+
+	// panels, OBS order from left to right
+	m_panels = new QSplitter(Qt::Horizontal);
+	m_panels->setLayoutDirection(Qt::LeftToRight);
+	auto rtl = [](QWidget *w) {
+		w->setLayoutDirection(Qt::RightToLeft);
+		return w;
+	};
+	m_sources = new SourcesPanel();
+	m_controls = new ControlsPanel();
+	m_panels->addWidget(rtl(new ScenesPanel()));
+	m_panels->addWidget(rtl(m_sources));
+	m_panels->addWidget(rtl(new MixerPanel()));
+	m_panels->addWidget(rtl(new TransitionsPanel()));
+	m_panels->addWidget(rtl(m_controls));
+	m_panels->setStretchFactor(0, 2);
+	m_panels->setStretchFactor(1, 3);
+	m_panels->setStretchFactor(2, 5);
+	m_panels->setStretchFactor(3, 2);
+	m_panels->setStretchFactor(4, 2);
+	m_panels->setChildrenCollapsible(false);
+	for (int i = 0; i < m_panels->count(); i++)
+		m_panels->widget(i)->setMinimumWidth(i == 2 ? 220 : 180);
+
+	m_vsplit = new QSplitter(Qt::Vertical);
+	m_vsplit->addWidget(m_previewArea);
+	m_vsplit->addWidget(m_panels);
+	m_vsplit->setStretchFactor(0, 3);
+	m_vsplit->setStretchFactor(1, 2);
+	m_vsplit->setChildrenCollapsible(false);
+	root->addWidget(m_vsplit, 1);
+	setCentralWidget(central);
+
+	// status bar
+	m_destLabel = new QLabel();
+	m_streamTime = new QLabel();
+	m_recTime = new QLabel();
+	m_stats = new QLabel();
+	statusBar()->addWidget(m_destLabel, 1);
+	statusBar()->addPermanentWidget(m_streamTime);
+	statusBar()->addPermanentWidget(m_recTime);
+	statusBar()->addPermanentWidget(m_stats);
+
+	buildMenus();
+
+	// selection: preview <-> sources list
+	for (PreviewWidget *p : {m_wide, m_tall}) {
+		connect(p, &PreviewWidget::sourceSelected, this, &MainWindow::selectSource);
+		connect(p, &PreviewWidget::contextMenuRequested, this, [this](obs_sceneitem_t *item, const QPoint &pos) {
+			m_sources->showItemMenu(item ? obs_sceneitem_get_source(item) : nullptr, pos);
+		});
+	}
+	connect(m_sources, &SourcesPanel::sourceSelected, this, &MainWindow::selectSource);
+	connect(&ObsCore::get(), &ObsCore::currentSceneChanged, this, [this]() { selectSource(nullptr); });
+	connect(&ObsCore::get(), &ObsCore::canvasModeChanged, this, &MainWindow::applyCanvasMode);
+	connect(m_controls, &ControlsPanel::settingsRequested, this, [this]() { openSettings(); });
+	connect(m_controls, &ControlsPanel::exitRequested, this, &QWidget::close);
+
+	OutputManager &out = OutputManager::get();
+	connect(&out, &OutputManager::message, this, &MainWindow::showMessage);
+	connect(&out, &OutputManager::statsUpdated, this, &MainWindow::updateStatus);
+	connect(&out, &OutputManager::destinationsChanged, this, &MainWindow::updateStatus);
+	connect(&out, &OutputManager::streamingChanged, this, &MainWindow::updateStatus);
+	connect(&out, &OutputManager::recordingChanged, this, &MainWindow::updateStatus);
+
+	m_cpu = os_cpu_usage_info_start();
+	auto *timer = new QTimer(this);
+	connect(timer, &QTimer::timeout, this, &MainWindow::updateStatus);
+	timer->start(1000);
+
+	// keep the scene collection safe even if the PC crashes
+	auto *autosave = new QTimer(this);
+	connect(autosave, &QTimer::timeout, this, []() { ObsCore::get().saveCollection(); });
+	autosave->start(30000);
+
+	setupHotkeys();
+	applyCanvasMode(ObsCore::get().canvasMode());
+
+	Settings &s = Settings::get();
+	restoreGeometry(s.value("window/geometry").toByteArray());
+	m_vsplit->restoreState(s.value("window/vsplit").toByteArray());
+	m_panels->restoreState(s.value("window/panels").toByteArray());
+	updateStatus();
+
+	// first run: send the user to link accounts
+	if (!s.flag("general/welcomed", false)) {
+		s.setValue("general/welcomed", true);
+		QTimer::singleShot(600, this, [this]() {
+			if (QMessageBox::question(this, QStringLiteral("أهلاً بـ live.studio"),
+						  QStringLiteral("بدك تربط حساباتك (يوتيوب، فيسبوك، تويتش، تيك توك…) هلق؟ "
+								 "بعد الربط بتضغط «ابدأ البث» وبيطلع البث على كلهن بنفس الوقت.")) ==
+			    QMessageBox::Yes)
+				openSettings(SettingsDialog::Accounts);
+		});
+	}
+}
+
+MainWindow::~MainWindow()
+{
+	os_cpu_usage_info_destroy(m_cpu);
+}
+
+QWidget *MainWindow::buildCanvasBar()
+{
+	auto *bar = new QWidget();
+	auto *h = new QHBoxLayout(bar);
+	h->setContentsMargins(0, 0, 0, 0);
+
+	auto *brand = new QLabel(QStringLiteral("<span style='color:#f6c24a;font-weight:bold;font-size:16px'>live</span>"
+						"<span style='font-size:16px'>.studio</span>"));
+	brand->setLayoutDirection(Qt::LeftToRight);
+	h->addWidget(brand);
+	h->addStretch();
+
+	auto *seg = new QWidget();
+	auto *sh = new QHBoxLayout(seg);
+	sh->setContentsMargins(0, 0, 0, 0);
+	sh->setSpacing(0);
+	const QString labels[3] = {QStringLiteral("▭  عريض 16:9"), QStringLiteral("▯  طولي 9:16"), QStringLiteral("▭▯  الاثنين")};
+	for (int i = 0; i < 3; i++) {
+		auto *b = new QToolButton();
+		b->setObjectName("seg");
+		b->setText(labels[i]);
+		b->setCheckable(true);
+		b->setAutoExclusive(true);
+		connect(b, &QToolButton::clicked, this, [i]() { ObsCore::get().setCanvasMode(CanvasMode(i)); });
+		sh->addWidget(b);
+		m_modeButtons[i] = b;
+	}
+	h->addWidget(seg);
+	h->addStretch();
+
+	m_liveBadge = new QLabel();
+	h->addWidget(m_liveBadge);
+	return bar;
+}
+
+void MainWindow::applyCanvasMode(CanvasMode m)
+{
+	m_modeButtons[int(m)]->setChecked(true);
+	m_wide->setVisible(m != CanvasMode::Tall);
+	m_tall->setVisible(m != CanvasMode::Wide);
+	auto *layout = static_cast<QHBoxLayout *>(m_previewArea->layout());
+	layout->setStretch(0, m == CanvasMode::Dual ? 76 : 1);
+	layout->setStretch(1, m == CanvasMode::Dual ? 24 : 1);
+}
+
+void MainWindow::buildMenus()
+{
+	QMenu *file = menuBar()->addMenu(QStringLiteral("ملف"));
+	file->addAction(QStringLiteral("فتح مجلد التسجيلات"), this, []() {
+		const QString dir = Settings::get().text("record/path", Settings::defaultRecordingDir());
+		QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+	});
+	file->addAction(QStringLiteral("الإعدادات…"), this, [this]() { openSettings(); });
+	file->addSeparator();
+	file->addAction(QStringLiteral("خروج"), this, &QWidget::close);
+
+	QMenu *view = menuBar()->addMenu(QStringLiteral("عرض"));
+	view->addAction(QStringLiteral("الشاشة العريضة"), this, []() { ObsCore::get().setCanvasMode(CanvasMode::Wide); });
+	view->addAction(QStringLiteral("الشاشة الطولية"), this, []() { ObsCore::get().setCanvasMode(CanvasMode::Tall); });
+	view->addAction(QStringLiteral("الشاشتين مع بعض"), this, []() { ObsCore::get().setCanvasMode(CanvasMode::Dual); });
+
+	QMenu *accounts = menuBar()->addMenu(QStringLiteral("الحسابات"));
+	accounts->addAction(QStringLiteral("ربط المنصات…"), this, [this]() { openSettings(SettingsDialog::Accounts); });
+	accounts->addAction(QStringLiteral("عنوان ووصف البث…"), this, [this]() { openSettings(SettingsDialog::Stream); });
+
+	QMenu *tools = menuBar()->addMenu(QStringLiteral("أدوات"));
+	tools->addAction(QStringLiteral("الكاميرا الافتراضية"), this, [this]() {
+		OutputManager &out = OutputManager::get();
+		QString err;
+		if (out.virtualCamActive())
+			out.stopVirtualCam();
+		else if (!out.startVirtualCam(err))
+			showMessage(err, true);
+	});
+	tools->addAction(QStringLiteral("الاختصارات…"), this, [this]() { openSettings(SettingsDialog::Hotkeys); });
+
+	QMenu *help = menuBar()->addMenu(QStringLiteral("مساعدة"));
+	help->addAction(QStringLiteral("حول live.studio"), this, [this]() {
+		QMessageBox::about(this, "live.studio",
+				   QStringLiteral("<h3>live.studio %1</h3><p>بث مباشر على كل المنصات بنفس الوقت، بشاشة عريضة وطولية.</p>"
+						  "<p>مبني على libobs (OBS Studio) — رخصة GPL-2.0.</p>")
+					   .arg(LS_VERSION));
+	});
+}
+
+void MainWindow::openSettings(int page)
+{
+	SettingsDialog dlg(this);
+	dlg.showPage(SettingsDialog::Page(page));
+	connect(&dlg, &SettingsDialog::hotkeysChanged, this, &MainWindow::setupHotkeys);
+	dlg.exec();
+	updateStatus();
+}
+
+void MainWindow::selectSource(obs_source_t *src)
+{
+	m_wide->setSelectedSource(src);
+	m_tall->setSelectedSource(src);
+	if (m_sources->selectedSource() != src)
+		m_sources->setSelectedSource(src);
+}
+
+void MainWindow::setupHotkeys()
+{
+	qDeleteAll(m_shortcuts);
+	m_shortcuts.clear();
+	Settings &s = Settings::get();
+	auto add = [this, &s](const QString &key, const QString &def, std::function<void()> fn) {
+		const QKeySequence seq(s.text("hotkeys/" + key, def));
+		if (seq.isEmpty())
+			return;
+		auto *sc = new QShortcut(seq, this);
+		sc->setContext(Qt::ApplicationShortcut);
+		connect(sc, &QShortcut::activated, this, fn);
+		m_shortcuts.append(sc);
+	};
+	add("stream", "Ctrl+Shift+S", [this]() { m_controls->toggleStreaming(); });
+	add("record", "Ctrl+Shift+R", [this]() { m_controls->toggleRecording(); });
+	add("replay", "Ctrl+Shift+P", []() { OutputManager::get().saveReplay(); });
+	add("mute_mic", "Ctrl+Shift+M", []() {
+		for (obs_source_t *src : ObsCore::get().globalAudio())
+			if (strcmp(obs_source_get_id(src), ObsCore::micAudioId()) == 0)
+				obs_source_set_muted(src, !obs_source_muted(src));
+	});
+	add("canvas", "", []() {
+		ObsCore &core = ObsCore::get();
+		core.setCanvasMode(core.canvasMode() == CanvasMode::Wide ? CanvasMode::Tall : CanvasMode::Wide);
+	});
+}
+
+static QString clock(qint64 secs)
+{
+	return QStringLiteral("%1:%2:%3")
+		.arg(secs / 3600, 2, 10, QChar('0'))
+		.arg((secs / 60) % 60, 2, 10, QChar('0'))
+		.arg(secs % 60, 2, 10, QChar('0'));
+}
+
+void MainWindow::updateStatus()
+{
+	OutputManager &out = OutputManager::get();
+
+	QStringList chips;
+	double kbps = 0;
+	int dropped = 0, total = 0;
+	for (const OutputManager::DestStatus &d : out.destinations()) {
+		QString color = "#9a8f76", state = QStringLiteral("جاهز");
+		switch (d.state) {
+		case OutputManager::DestState::Preparing:
+		case OutputManager::DestState::Connecting:
+			color = Theme::gold.name();
+			state = QStringLiteral("عم يتصل");
+			break;
+		case OutputManager::DestState::Live:
+			color = "#3ecf6e";
+			state = QStringLiteral("مباشر");
+			break;
+		case OutputManager::DestState::Reconnecting:
+			color = "#ff9f43";
+			state = QStringLiteral("إعادة اتصال");
+			break;
+		case OutputManager::DestState::Failed:
+			color = Theme::live.name();
+			state = QStringLiteral("فشل");
+			break;
+		default:
+			break;
+		}
+		chips << QStringLiteral("<span style='color:%1'>●</span> %2 <span style='color:#5f5747'>(%3 · %4)</span>")
+				 .arg(color, d.name, d.canvas == Canvas::Tall ? "9:16" : "16:9", state);
+		kbps += d.kbps;
+		dropped += d.droppedFrames;
+		total += d.totalFrames;
+	}
+	m_destLabel->setText(chips.isEmpty() ? QStringLiteral("ما في منصات مفعّلة — الحسابات ← ربط المنصات") : chips.join("   "));
+
+	const bool live = out.streaming();
+	m_liveBadge->setText(live ? QStringLiteral("<span style='background:#ff3b3b;color:white;padding:3px 10px;border-radius:4px;"
+						   "font-weight:bold'>● مباشر</span>")
+				  : QString());
+	m_streamTime->setText(live ? QStringLiteral("البث %1").arg(clock(out.streamSeconds())) : QString());
+	m_recTime->setText(out.recording() ? QStringLiteral("<span style='color:#ff3b3b'>⏺</span> %1").arg(clock(out.recordSeconds()))
+					   : QString());
+
+	QStringList stats;
+	if (live) {
+		stats << QStringLiteral("%1 kb/s").arg(int(kbps));
+		if (total > 0)
+			stats << QStringLiteral("إطارات ضايعة %1 (%2%)").arg(dropped).arg(100.0 * dropped / total, 0, 'f', 1);
+	}
+	stats << QStringLiteral("CPU %1%").arg(m_cpu ? os_cpu_usage_info_query(m_cpu) : 0.0, 0, 'f', 1);
+	stats << QStringLiteral("%1 FPS").arg(obs_get_active_fps(), 0, 'f', 0);
+	m_stats->setText(stats.join("  ·  "));
+}
+
+void MainWindow::showMessage(const QString &text, bool error)
+{
+	statusBar()->showMessage(text, error ? 15000 : 6000);
+	if (error && !OutputManager::get().streaming())
+		QMessageBox::warning(this, "live.studio", text);
+}
+
+void MainWindow::handleCommands(const QStringList &args)
+{
+	OutputManager &out = OutputManager::get();
+	if (args.contains("--record") && !out.recording()) {
+		// give cameras and capture sources a moment to start
+		QTimer::singleShot(1200, this, [this]() {
+			QString err;
+			if (!OutputManager::get().startRecording(err))
+				showMessage(err, true);
+		});
+	}
+	if (args.contains("--settings"))
+		QTimer::singleShot(300, this, [this]() { openSettings(SettingsDialog::Accounts); });
+	if (args.contains("--stream") && !out.streaming())
+		QTimer::singleShot(1200, this, []() { OutputManager::get().startStreaming(); });
+	if (isMinimized())
+		showNormal();
+	raise();
+	activateWindow();
+}
+
+void MainWindow::closeEvent(QCloseEvent *e)
+{
+	OutputManager &out = OutputManager::get();
+	if (out.streaming() || out.recording()) {
+		if (QMessageBox::question(this, QStringLiteral("خروج"),
+					  QStringLiteral("في بث أو تسجيل شغّال. أكيد بدك تسكّر وتوقفهن؟")) != QMessageBox::Yes) {
+			e->ignore();
+			return;
+		}
+	}
+	Settings &s = Settings::get();
+	s.setValue("window/geometry", saveGeometry());
+	s.setValue("window/vsplit", m_vsplit->saveState());
+	s.setValue("window/panels", m_panels->saveState());
+	s.sync();
+	out.shutdown();
+	ObsCore::get().saveCollection();
+	e->accept();
+}

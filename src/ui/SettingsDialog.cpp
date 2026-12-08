@@ -1,0 +1,519 @@
+#include "SettingsDialog.h"
+
+#include "app/Settings.h"
+#include "obs/ObsCore.h"
+#include "obs/OutputManager.h"
+#include "platforms/Facebook.h"
+#include "platforms/KeyPlatform.h"
+#include "platforms/PlatformRegistry.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QKeySequenceEdit>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QStyle>
+#include <QScrollArea>
+#include <QSpinBox>
+#include <QStackedWidget>
+#include <QUrl>
+#include <QVBoxLayout>
+
+static QLabel *hint(const QString &text)
+{
+	auto *l = new QLabel(text);
+	l->setObjectName("hint");
+	l->setWordWrap(true);
+	return l;
+}
+
+static QWidget *scrollPage(QWidget *content)
+{
+	auto *scroll = new QScrollArea();
+	scroll->setWidgetResizable(true);
+	scroll->setWidget(content);
+	return scroll;
+}
+
+static QComboBox *combo(const QList<QPair<QString, QVariant>> &items, const QVariant &current)
+{
+	auto *c = new QComboBox();
+	for (const auto &it : items)
+		c->addItem(it.first, it.second);
+	const int i = c->findData(current);
+	c->setCurrentIndex(i >= 0 ? i : 0);
+	return c;
+}
+
+static QComboBox *sizeCombo(const QStringList &sizes, const QString &current)
+{
+	auto *c = new QComboBox();
+	c->setEditable(true);
+	c->addItems(sizes);
+	c->setCurrentText(current);
+	c->lineEdit()->setLayoutDirection(Qt::LeftToRight);
+	return c;
+}
+
+static QSpinBox *spin(int min, int max, int value, const QString &suffix = {})
+{
+	auto *s = new QSpinBox();
+	s->setRange(min, max);
+	s->setValue(value);
+	s->setSuffix(suffix);
+	return s;
+}
+
+SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent)
+{
+	setWindowTitle(QStringLiteral("الإعدادات"));
+	resize(980, 680);
+
+	auto *layout = new QVBoxLayout(this);
+	auto *body = new QHBoxLayout();
+	m_nav = new QListWidget();
+	m_nav->setObjectName("settingsNav");
+	m_nav->setFixedWidth(190);
+	m_pages = new QStackedWidget();
+	body->addWidget(m_nav);
+	body->addWidget(m_pages, 1);
+	layout->addLayout(body, 1);
+
+	addPage(QStringLiteral("عام"), pageGeneral());
+	addPage(QStringLiteral("الحسابات والمنصات"), pageAccounts());
+	addPage(QStringLiteral("البث"), pageStream());
+	addPage(QStringLiteral("المخرجات"), pageOutput());
+	addPage(QStringLiteral("التسجيل"), pageRecording());
+	addPage(QStringLiteral("الصوت"), pageAudio());
+	addPage(QStringLiteral("الفيديو"), pageVideo());
+	addPage(QStringLiteral("الاختصارات"), pageHotkeys());
+	addPage(QStringLiteral("متقدم"), pageAdvanced());
+	connect(m_nav, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
+	m_nav->setCurrentRow(0);
+
+	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+	buttons->button(QDialogButtonBox::Save)->setText(QStringLiteral("حفظ"));
+	buttons->button(QDialogButtonBox::Save)->setObjectName("primary");
+	buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("إلغاء"));
+	connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
+		save();
+		accept();
+	});
+	connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+	layout->addWidget(buttons);
+}
+
+void SettingsDialog::addPage(const QString &name, QWidget *page)
+{
+	m_nav->addItem(name);
+	m_pages->addWidget(page);
+}
+
+void SettingsDialog::showPage(Page p)
+{
+	m_nav->setCurrentRow(int(p));
+}
+
+// ---------------------------------------------------------------- pages
+
+QWidget *SettingsDialog::pageGeneral()
+{
+	Settings &s = Settings::get();
+	auto *w = new QWidget();
+	auto *form = new QFormLayout(w);
+	m_language = combo({{QStringLiteral("العربية"), "ar-SA"}, {"English", "en-US"}}, s.text("general/language", "ar-SA"));
+	form->addRow(QStringLiteral("لغة أسماء المصادر والفلاتر"), m_language);
+	m_confirmStart = new QCheckBox(QStringLiteral("اسألني قبل ما يبلّش البث"));
+	m_confirmStart->setChecked(s.flag("general/confirm_start", false));
+	m_confirmStop = new QCheckBox(QStringLiteral("اسألني قبل ما يوقف البث"));
+	m_confirmStop->setChecked(s.flag("general/confirm_stop", true));
+	m_recordWithStream = new QCheckBox(QStringLiteral("سجّل تلقائياً كل ما بلّشت بث"));
+	m_recordWithStream->setChecked(s.flag("general/record_with_stream", false));
+	form->addRow(m_confirmStart);
+	form->addRow(m_confirmStop);
+	form->addRow(m_recordWithStream);
+	form->addRow(hint(QStringLiteral("تغيير اللغة بيتطبّق بعد إعادة تشغيل البرنامج.")));
+	return scrollPage(w);
+}
+
+QWidget *SettingsDialog::accountRow(Platform *p)
+{
+	auto *row = new QFrame();
+	row->setObjectName("accountRow");
+	auto *h = new QHBoxLayout(row);
+	h->setContentsMargins(12, 10, 12, 10);
+
+	auto *badge = new QLabel(p->badge());
+	badge->setFixedSize(42, 42);
+	badge->setAlignment(Qt::AlignCenter);
+	badge->setStyleSheet(QStringLiteral("background:%1;color:%2;border-radius:10px;font-weight:bold;")
+				     .arg(p->color().name(), p->color().lightness() > 150 ? "#111" : "#fff"));
+	h->addWidget(badge);
+
+	auto *info = new QVBoxLayout();
+	auto *name = new QLabel(p->name());
+	name->setStyleSheet("font-weight:bold;font-size:14px;");
+	auto *status = new QLabel();
+	status->setObjectName("hint");
+	status->setWordWrap(true);
+	status->setTextInteractionFlags(Qt::TextSelectableByMouse);
+	info->addWidget(name);
+	info->addWidget(status);
+	h->addLayout(info, 1);
+
+	auto *canvas = new QComboBox();
+	canvas->addItem(QStringLiteral("عريض 16:9"), int(Canvas::Wide));
+	canvas->addItem(QStringLiteral("طولي 9:16"), int(Canvas::Tall));
+	canvas->setCurrentIndex(p->canvas() == Canvas::Tall ? 1 : 0);
+	canvas->setToolTip(QStringLiteral("أي شاشة تنبعت لهالمنصة"));
+	connect(canvas, qOverload<int>(&QComboBox::activated), p,
+		[p, canvas]() { p->setCanvas(Canvas(canvas->currentData().toInt())); });
+	h->addWidget(canvas);
+
+	QComboBox *fbTarget = nullptr;
+	if (auto *fb = qobject_cast<Facebook *>(p)) {
+		fbTarget = new QComboBox();
+		fbTarget->setToolTip(QStringLiteral("وين ينزل البث: صفحتك الشخصية أو صفحة بتديرها"));
+		h->addWidget(fbTarget);
+		connect(fbTarget, qOverload<int>(&QComboBox::activated), fb,
+			[fb, fbTarget]() { fb->setTarget(fbTarget->currentData().toString()); });
+	}
+
+	auto *enabled = new QCheckBox(QStringLiteral("مفعّل"));
+	enabled->setChecked(p->enabled());
+	enabled->setToolTip(QStringLiteral("ينبعت البث لهالمنصة لما تضغط «ابدأ البث»"));
+	connect(enabled, &QCheckBox::toggled, p, [p](bool on) { p->setEnabled(on); });
+	h->addWidget(enabled);
+
+	auto *link = new QPushButton();
+	link->setMinimumWidth(150);
+	h->addWidget(link);
+
+	auto refresh = [p, status, link, enabled, canvas, fbTarget]() {
+		const bool linked = p->isLinked();
+		if (linked) {
+			const QString acc = p->accountName();
+			status->setText(acc.isEmpty() ? QStringLiteral("مربوط ✓") : QStringLiteral("مربوط ✓ — %1").arg(acc));
+			link->setText(QStringLiteral("فصل الحساب"));
+			link->setObjectName("");
+		} else {
+			if (p->method() == LinkMethod::Login)
+				status->setText(p->configured() ? QStringLiteral("سجّل دخول بحسابك، وبعدها البث بيشتغل لحاله بدون مفاتيح.")
+								: QStringLiteral("هالنسخة ما فيها مفاتيح تطبيق %1 (شوف README).").arg(p->name()));
+			else
+				status->setText(QStringLiteral("بتحط عنوان الخادم ومفتاح البث مرة وحدة."));
+			link->setText(p->method() == LinkMethod::Login ? QStringLiteral("تسجيل الدخول بـ %1").arg(p->name())
+								       : QStringLiteral("إضافة المفتاح"));
+			link->setObjectName("primary");
+		}
+		link->style()->unpolish(link);
+		link->style()->polish(link);
+		enabled->setEnabled(linked);
+		canvas->setEnabled(linked);
+		if (fbTarget) {
+			auto *fb = static_cast<Facebook *>(p);
+			fbTarget->clear();
+			for (const Facebook::Target &t : fb->targets())
+				fbTarget->addItem(t.name, t.id);
+			fbTarget->setCurrentIndex(std::max(0, fbTarget->findData(fb->target())));
+			fbTarget->setEnabled(linked);
+			fbTarget->setVisible(linked);
+		}
+	};
+	refresh();
+
+	connect(link, &QPushButton::clicked, this, [this, p]() {
+		if (OutputManager::get().streaming()) {
+			QMessageBox::information(this, p->name(), QStringLiteral("وقّف البث أول قبل ما تغيّر الحسابات."));
+			return;
+		}
+		if (p->isLinked()) {
+			if (QMessageBox::question(this, p->name(), QStringLiteral("أكيد بدك تفصل حساب %1؟").arg(p->name())) ==
+			    QMessageBox::Yes)
+				p->unlink();
+		} else {
+			p->link(this);
+		}
+	});
+	connect(p, &Platform::linkChanged, row, refresh);
+	connect(p, &Platform::linkProgress, row, [status](const QString &m) { status->setText(m); });
+	connect(p, &Platform::linkFailed, row, [this, p, status, refresh](const QString &m) {
+		refresh();
+		status->setText(m);
+		QMessageBox::warning(this, p->name(), m);
+	});
+	return row;
+}
+
+QWidget *SettingsDialog::pageAccounts()
+{
+	auto *w = new QWidget();
+	auto *v = new QVBoxLayout(w);
+	v->addWidget(hint(QStringLiteral("اربط حساباتك مرة وحدة. لما تضغط «ابدأ البث» البرنامج بيبث على كل المنصات المفعّلة "
+					 "بنفس الوقت، وكل منصة بتاخد الشاشة يلي اخترتها (عريضة أو طولية).")));
+	auto *loginBox = new QGroupBox(QStringLiteral("تسجيل دخول مباشر"));
+	auto *lv = new QVBoxLayout(loginBox);
+	auto *keyBox = new QGroupBox(QStringLiteral("بمفتاح البث"));
+	auto *kv = new QVBoxLayout(keyBox);
+	for (Platform *p : PlatformRegistry::get().all())
+		(p->method() == LinkMethod::Login ? lv : kv)->addWidget(accountRow(p));
+	v->addWidget(loginBox);
+	v->addWidget(keyBox);
+	v->addStretch();
+	return scrollPage(w);
+}
+
+QWidget *SettingsDialog::pageStream()
+{
+	Settings &s = Settings::get();
+	auto *w = new QWidget();
+	auto *form = new QFormLayout(w);
+	m_title = new QLineEdit(s.text("stream/title", QStringLiteral("بث مباشر")));
+	m_description = new QPlainTextEdit(s.text("stream/description"));
+	m_description->setMaximumHeight(120);
+	m_privacy = combo({{QStringLiteral("عام"), "public"}, {QStringLiteral("غير مدرج"), "unlisted"}, {QStringLiteral("خاص"), "private"}},
+			  s.text("stream/privacy", "public"));
+	form->addRow(QStringLiteral("عنوان البث"), m_title);
+	form->addRow(QStringLiteral("الوصف"), m_description);
+	form->addRow(QStringLiteral("الخصوصية (يوتيوب)"), m_privacy);
+	form->addRow(hint(QStringLiteral("العنوان والوصف بينبعتوا لليوتيوب وفيسبوك وتويتش تلقائياً مع كل بث.")));
+	return scrollPage(w);
+}
+
+QWidget *SettingsDialog::pageOutput()
+{
+	Settings &s = Settings::get();
+	auto *w = new QWidget();
+	auto *form = new QFormLayout(w);
+	m_encoder = combo({{QStringLiteral("تلقائي (كرت الشاشة إذا متوفر)"), "auto"},
+			   {"NVIDIA NVENC", "nvenc"},
+			   {"AMD AMF", "amf"},
+			   {"Intel Quick Sync", "qsv"},
+			   {QStringLiteral("x264 (المعالج)"), "x264"}},
+			  s.text("output/encoder", "auto"));
+	m_bitrateWide = spin(500, 51000, s.integer("output/bitrate_wide", 6000), " Kbps");
+	m_bitrateTall = spin(500, 51000, s.integer("output/bitrate_tall", 4000), " Kbps");
+	m_audioBitrate = spin(64, 320, s.integer("output/audio_bitrate", 160), " Kbps");
+	m_audioBitrate->setSingleStep(32);
+	m_keyint = spin(1, 10, s.integer("output/keyint", 2), QStringLiteral(" ثانية"));
+	m_x264Preset = combo({{"ultrafast", "ultrafast"}, {"superfast", "superfast"}, {"veryfast", "veryfast"}, {"faster", "faster"},
+			      {"fast", "fast"}, {"medium", "medium"}},
+			     s.text("output/x264_preset", "veryfast"));
+	m_reconnect = new QCheckBox(QStringLiteral("إعادة الاتصال تلقائياً إذا انقطع البث"));
+	m_reconnect->setChecked(s.flag("output/reconnect", true));
+	m_retries = spin(1, 100, s.integer("output/reconnect_retries", 20));
+	m_retryDelay = spin(1, 60, s.integer("output/reconnect_delay", 5), QStringLiteral(" ثانية"));
+	m_lowLatency = new QCheckBox(QStringLiteral("وضع زمن تأخير منخفض (شبكة سريعة)"));
+	m_lowLatency->setChecked(s.flag("output/low_latency", false));
+
+	form->addRow(QStringLiteral("المرمّز"), m_encoder);
+	form->addRow(QStringLiteral("معدل البت للشاشة العريضة"), m_bitrateWide);
+	form->addRow(QStringLiteral("معدل البت للشاشة الطولية"), m_bitrateTall);
+	form->addRow(QStringLiteral("معدل بت الصوت"), m_audioBitrate);
+	form->addRow(QStringLiteral("فاصل الإطارات المفتاحية"), m_keyint);
+	form->addRow(QStringLiteral("سرعة x264"), m_x264Preset);
+	form->addRow(m_reconnect);
+	form->addRow(QStringLiteral("عدد المحاولات"), m_retries);
+	form->addRow(QStringLiteral("الانتظار بين المحاولات"), m_retryDelay);
+	form->addRow(m_lowLatency);
+	form->addRow(hint(QStringLiteral("كل المنصات يلي على نفس الشاشة بتتشارك مرمّز واحد، فالبث على 5 منصات ما بيتعب الجهاز "
+					 "أكتر من بث واحد. بس لازم سرعة الرفع تكفي مجموع معدلات البت.")));
+	return scrollPage(w);
+}
+
+QWidget *SettingsDialog::pageRecording()
+{
+	Settings &s = Settings::get();
+	auto *w = new QWidget();
+	auto *form = new QFormLayout(w);
+	auto *pathRow = new QHBoxLayout();
+	m_recPath = new QLineEdit(s.text("record/path", Settings::defaultRecordingDir()));
+	m_recPath->setLayoutDirection(Qt::LeftToRight);
+	auto *browse = new QPushButton(QStringLiteral("تصفّح…"));
+	connect(browse, &QPushButton::clicked, this, [this]() {
+		const QString dir = QFileDialog::getExistingDirectory(this, QStringLiteral("مجلد التسجيلات"), m_recPath->text());
+		if (!dir.isEmpty())
+			m_recPath->setText(dir);
+	});
+	pathRow->addWidget(m_recPath, 1);
+	pathRow->addWidget(browse);
+	m_recFormat = combo({{QStringLiteral("MKV (الأأمن إذا انطفى الجهاز)"), "mkv"},
+			     {"MP4", "mp4"},
+			     {QStringLiteral("MP4 مجزّأ (آمن + متوافق)"), "fmp4"},
+			     {"MOV", "mov"},
+			     {"FLV", "flv"}},
+			    s.text("record/format", "mkv"));
+	m_recCanvas = combo({{QStringLiteral("الشاشة العريضة 16:9"), "wide"}, {QStringLiteral("الشاشة الطولية 9:16"), "tall"}},
+			    s.text("record/canvas", "wide"));
+	m_replaySeconds = spin(5, 600, s.integer("record/replay_seconds", 30), QStringLiteral(" ثانية"));
+	form->addRow(QStringLiteral("مجلد التسجيلات"), pathRow);
+	form->addRow(QStringLiteral("صيغة الملف"), m_recFormat);
+	form->addRow(QStringLiteral("سجّل أي شاشة"), m_recCanvas);
+	form->addRow(QStringLiteral("مدة الإعادة الفورية"), m_replaySeconds);
+	return scrollPage(w);
+}
+
+QWidget *SettingsDialog::pageAudio()
+{
+	Settings &s = Settings::get();
+	auto *w = new QWidget();
+	auto *form = new QFormLayout(w);
+	m_sampleRate = combo({{"48 kHz", 48000}, {"44.1 kHz", 44100}}, s.integer("audio/sample_rate", 48000));
+	m_channels = combo({{QStringLiteral("ستيريو"), "stereo"}, {QStringLiteral("مونو"), "mono"}}, s.text("audio/channels", "stereo"));
+	form->addRow(QStringLiteral("معدل العيّنة"), m_sampleRate);
+	form->addRow(QStringLiteral("القنوات"), m_channels);
+	form->addRow(hint(QStringLiteral("المايك وصوت الكمبيوتر وأجهزتهم وفلاترهم بتنعدّل من خلاط الصوت (زر ⋮ و FX). "
+					 "تغيير معدل العيّنة بيتطبّق بعد إعادة تشغيل البرنامج.")));
+	return scrollPage(w);
+}
+
+QWidget *SettingsDialog::pageVideo()
+{
+	Settings &s = Settings::get();
+	auto *w = new QWidget();
+	auto *form = new QFormLayout(w);
+	const QStringList wide = {"1920x1080", "2560x1440", "1280x720", "3840x2160"};
+	const QStringList tall = {"1080x1920", "720x1280", "1440x2560"};
+	m_wideBase = sizeCombo(wide, s.text("video/wide_base", "1920x1080"));
+	m_wideOut = sizeCombo(wide + QStringList{"1664x936", "1536x864"}, s.text("video/wide_out", "1920x1080"));
+	m_tallBase = sizeCombo(tall, s.text("video/tall_base", "1080x1920"));
+	m_tallOut = sizeCombo(tall, s.text("video/tall_out", "1080x1920"));
+	m_fps = combo({{"30", 30}, {"60", 60}, {"24", 24}, {"25", 25}, {"50", 50}}, s.integer("video/fps", 60));
+	m_scale = combo({{QStringLiteral("Lanczos (أوضح)"), "lanczos"}, {"Bicubic", "bicubic"}, {QStringLiteral("Bilinear (أسرع)"), "bilinear"}},
+			s.text("video/scale", "lanczos"));
+
+	auto *wideBox = new QGroupBox(QStringLiteral("الشاشة العريضة 16:9"));
+	auto *wf = new QFormLayout(wideBox);
+	wf->addRow(QStringLiteral("دقة اللوحة"), m_wideBase);
+	wf->addRow(QStringLiteral("دقة البث"), m_wideOut);
+	auto *tallBox = new QGroupBox(QStringLiteral("الشاشة الطولية 9:16"));
+	auto *tf = new QFormLayout(tallBox);
+	tf->addRow(QStringLiteral("دقة اللوحة"), m_tallBase);
+	tf->addRow(QStringLiteral("دقة البث"), m_tallOut);
+	form->addRow(wideBox);
+	form->addRow(tallBox);
+	form->addRow(QStringLiteral("الإطارات بالثانية"), m_fps);
+	form->addRow(QStringLiteral("فلتر التصغير"), m_scale);
+	form->addRow(hint(QStringLiteral("تغييرات الفيديو بتتطبّق لما يكون البث والتسجيل واقفين.")));
+	return scrollPage(w);
+}
+
+QWidget *SettingsDialog::pageHotkeys()
+{
+	Settings &s = Settings::get();
+	auto *w = new QWidget();
+	auto *form = new QFormLayout(w);
+	const QList<QPair<QString, QString>> keys = {
+		{"stream", QStringLiteral("بدء / إيقاف البث")},
+		{"record", QStringLiteral("بدء / إيقاف التسجيل")},
+		{"replay", QStringLiteral("حفظ الإعادة الفورية")},
+		{"mute_mic", QStringLiteral("كتم / فتح المايك")},
+		{"canvas", QStringLiteral("تبديل عريض / طولي")},
+	};
+	const QHash<QString, QString> defaults = {
+		{"stream", "Ctrl+Shift+S"}, {"record", "Ctrl+Shift+R"}, {"replay", "Ctrl+Shift+P"}, {"mute_mic", "Ctrl+Shift+M"}, {"canvas", ""}};
+	for (const auto &k : keys) {
+		auto *edit = new QKeySequenceEdit(QKeySequence(s.text("hotkeys/" + k.first, defaults.value(k.first))));
+		auto *clear = new QPushButton(QStringLiteral("مسح"));
+		connect(clear, &QPushButton::clicked, edit, &QKeySequenceEdit::clear);
+		auto *row = new QHBoxLayout();
+		row->addWidget(edit, 1);
+		row->addWidget(clear);
+		form->addRow(k.second, row);
+		m_hotkeys.insert(k.first, edit);
+	}
+	form->addRow(hint(QStringLiteral("الاختصارات بتشتغل والبرنامج مفتوح. وفي اختصار على سطح المكتب «live.studio — تسجيل فوري» "
+					 "(Ctrl+Alt+R): بيفتح البرنامج وبيبلّش التسجيل بكبسة وحدة، حتى لو البرنامج مسكّر.")));
+	return scrollPage(w);
+}
+
+QWidget *SettingsDialog::pageAdvanced()
+{
+	auto *w = new QWidget();
+	auto *v = new QVBoxLayout(w);
+	auto *openConfig = new QPushButton(QStringLiteral("فتح مجلد الإعدادات والمشاهد"));
+	auto *openLogs = new QPushButton(QStringLiteral("فتح مجلد السجلات (Logs)"));
+	connect(openConfig, &QPushButton::clicked, this,
+		[]() { QDesktopServices::openUrl(QUrl::fromLocalFile(Settings::configDir())); });
+	connect(openLogs, &QPushButton::clicked, this,
+		[]() { QDesktopServices::openUrl(QUrl::fromLocalFile(Settings::configDir() + "/logs")); });
+	v->addWidget(openConfig);
+	v->addWidget(openLogs);
+	v->addWidget(hint(QStringLiteral("رموز تسجيل الدخول ومفاتيح البث محفوظة بـ «مدير بيانات الاعتماد» بويندوز، مش بملف الإعدادات.")));
+	v->addStretch();
+	auto *version = new QLabel(QStringLiteral("live.studio %1 — مبني على libobs %2").arg(LS_VERSION, QT_UTF8(obs_get_version_string())));
+	version->setObjectName("hint");
+	v->addWidget(version);
+	return scrollPage(w);
+}
+
+// ---------------------------------------------------------------- save
+
+void SettingsDialog::save()
+{
+	Settings &s = Settings::get();
+	s.setValue("general/language", m_language->currentData());
+	s.setValue("general/confirm_start", m_confirmStart->isChecked());
+	s.setValue("general/confirm_stop", m_confirmStop->isChecked());
+	s.setValue("general/record_with_stream", m_recordWithStream->isChecked());
+
+	s.setValue("stream/title", m_title->text().trimmed());
+	s.setValue("stream/description", m_description->toPlainText());
+	s.setValue("stream/privacy", m_privacy->currentData());
+
+	s.setValue("output/encoder", m_encoder->currentData());
+	s.setValue("output/bitrate_wide", m_bitrateWide->value());
+	s.setValue("output/bitrate_tall", m_bitrateTall->value());
+	s.setValue("output/audio_bitrate", m_audioBitrate->value());
+	s.setValue("output/keyint", m_keyint->value());
+	s.setValue("output/x264_preset", m_x264Preset->currentData());
+	s.setValue("output/reconnect", m_reconnect->isChecked());
+	s.setValue("output/reconnect_retries", m_retries->value());
+	s.setValue("output/reconnect_delay", m_retryDelay->value());
+	s.setValue("output/low_latency", m_lowLatency->isChecked());
+
+	s.setValue("record/path", m_recPath->text().trimmed());
+	s.setValue("record/format", m_recFormat->currentData());
+	s.setValue("record/canvas", m_recCanvas->currentData());
+	s.setValue("record/replay_seconds", m_replaySeconds->value());
+
+	s.setValue("audio/sample_rate", m_sampleRate->currentData());
+	s.setValue("audio/channels", m_channels->currentData());
+
+	for (auto it = m_hotkeys.begin(); it != m_hotkeys.end(); ++it)
+		s.setValue("hotkeys/" + it.key(), it.value()->keySequence().toString(QKeySequence::PortableText));
+
+	const QStringList videoKeys = {"video/wide_base", "video/wide_out", "video/tall_base", "video/tall_out", "video/fps", "video/scale"};
+	QStringList before;
+	for (const QString &k : videoKeys)
+		before << s.text(k);
+	s.setValue("video/wide_base", m_wideBase->currentText().trimmed());
+	s.setValue("video/wide_out", m_wideOut->currentText().trimmed());
+	s.setValue("video/tall_base", m_tallBase->currentText().trimmed());
+	s.setValue("video/tall_out", m_tallOut->currentText().trimmed());
+	s.setValue("video/fps", m_fps->currentData());
+	s.setValue("video/scale", m_scale->currentData());
+	QStringList after;
+	for (const QString &k : videoKeys)
+		after << s.text(k);
+	s.sync();
+
+	if (before != after) {
+		if (OutputManager::get().anyActive())
+			QMessageBox::information(this, QStringLiteral("الفيديو"),
+						 QStringLiteral("إعدادات الفيديو انحفظت، وبتتطبّق لما توقف البث والتسجيل وترجع تفتح الإعدادات وتحفظ."));
+		else if (!ObsCore::get().resetVideo())
+			QMessageBox::warning(this, QStringLiteral("الفيديو"), QStringLiteral("ما قدرنا نطبّق إعدادات الفيديو."));
+	}
+	emit hotkeysChanged();
+}

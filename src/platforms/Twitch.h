@@ -1,0 +1,30 @@
+#pragma once
+
+#include "Platform.h"
+
+// Twitch via the Device Code flow (public client: no secret in the app).
+// On "Go live" it sets the channel title and reads the stream key.
+class Twitch : public Platform {
+	Q_OBJECT
+
+public:
+	using Platform::Platform;
+
+	QString id() const override { return "twitch"; }
+	QString name() const override { return QStringLiteral("تويتش"); }
+	QString badge() const override { return "TW"; }
+	QColor color() const override { return QColor("#9b5cff"); }
+	LinkMethod method() const override { return LinkMethod::Login; }
+
+	bool configured() const override;
+	bool isLinked() const override;
+	QString accountName() const override;
+	void link(QWidget *parent) override;
+	void unlink() override;
+	void prepareStream(const StreamInfo &info) override;
+
+private:
+	void withToken(std::function<void(const QString &token)> ok);
+	QList<QPair<QByteArray, QByteArray>> auth(const QString &token) const;
+	DevicePoller *m_poller = nullptr;
+};

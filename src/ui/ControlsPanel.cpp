@@ -1,0 +1,138 @@
+#include "ControlsPanel.h"
+
+#include "app/Settings.h"
+#include "obs/OutputManager.h"
+
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStyle>
+#include <QVBoxLayout>
+
+ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
+{
+	setObjectName("panel");
+	auto *layout = new QVBoxLayout(this);
+	layout->setContentsMargins(8, 8, 8, 8);
+	layout->setSpacing(6);
+	auto *title = new QLabel(QStringLiteral("التحكم"));
+	title->setObjectName("panelTitle");
+	layout->addWidget(title);
+
+	m_stream = new QPushButton();
+	m_stream->setObjectName("primary");
+	m_stream->setMinimumHeight(40);
+	m_record = new QPushButton();
+	m_replay = new QPushButton();
+	m_saveReplay = new QPushButton(QStringLiteral("احفظ الإعادة"));
+	m_vcam = new QPushButton();
+	auto *settings = new QPushButton(QStringLiteral("الإعدادات"));
+	auto *exit = new QPushButton(QStringLiteral("خروج"));
+	exit->setObjectName("danger");
+
+	layout->addWidget(m_stream);
+	layout->addWidget(m_record);
+	auto *replayRow = new QHBoxLayout();
+	replayRow->addWidget(m_replay, 1);
+	replayRow->addWidget(m_saveReplay);
+	layout->addLayout(replayRow);
+	layout->addWidget(m_vcam);
+	layout->addStretch();
+	layout->addWidget(settings);
+	layout->addWidget(exit);
+
+	OutputManager &out = OutputManager::get();
+	connect(m_stream, &QPushButton::clicked, this, &ControlsPanel::toggleStreaming);
+	connect(m_record, &QPushButton::clicked, this, &ControlsPanel::toggleRecording);
+	connect(m_replay, &QPushButton::clicked, this, [this, &out]() {
+		if (out.replayActive()) {
+			out.stopReplay();
+		} else {
+			QString err;
+			if (!out.startReplay(err))
+				QMessageBox::warning(window(), QStringLiteral("الإعادة الفورية"), err);
+		}
+		refresh();
+	});
+	connect(m_saveReplay, &QPushButton::clicked, this, [&out]() { out.saveReplay(); });
+	connect(m_vcam, &QPushButton::clicked, this, [this, &out]() {
+		if (out.virtualCamActive()) {
+			out.stopVirtualCam();
+		} else {
+			QString err;
+			if (!out.startVirtualCam(err))
+				QMessageBox::warning(window(), QStringLiteral("الكاميرا الافتراضية"), err);
+		}
+		refresh();
+	});
+	connect(settings, &QPushButton::clicked, this, &ControlsPanel::settingsRequested);
+	connect(exit, &QPushButton::clicked, this, &ControlsPanel::exitRequested);
+
+	connect(&out, &OutputManager::streamingChanged, this, &ControlsPanel::refresh);
+	connect(&out, &OutputManager::recordingChanged, this, &ControlsPanel::refresh);
+	connect(&out, &OutputManager::replayChanged, this, &ControlsPanel::refresh);
+	connect(&out, &OutputManager::virtualCamChanged, this, &ControlsPanel::refresh);
+	connect(&out, &OutputManager::destinationsChanged, this, &ControlsPanel::refresh);
+	refresh();
+}
+
+void ControlsPanel::toggleStreaming()
+{
+	OutputManager &out = OutputManager::get();
+	Settings &s = Settings::get();
+	if (out.streaming()) {
+		if (s.flag("general/confirm_stop", true) &&
+		    QMessageBox::question(window(), QStringLiteral("إيقاف البث"), QStringLiteral("أكيد بدك توقف البث على كل المنصات؟")) !=
+			    QMessageBox::Yes)
+			return;
+		out.stopStreaming();
+		if (s.flag("general/record_with_stream", false) && out.recording())
+			out.stopRecording();
+	} else {
+		if (s.flag("general/confirm_start", false) &&
+		    QMessageBox::question(window(), QStringLiteral("بدء البث"), QStringLiteral("نبلّش البث هلق؟")) != QMessageBox::Yes)
+			return;
+		out.startStreaming();
+		if (s.flag("general/record_with_stream", false) && !out.recording()) {
+			QString err;
+			out.startRecording(err);
+		}
+	}
+	refresh();
+}
+
+void ControlsPanel::toggleRecording()
+{
+	OutputManager &out = OutputManager::get();
+	if (out.recording()) {
+		out.stopRecording();
+	} else {
+		QString err;
+		if (!out.startRecording(err))
+			QMessageBox::warning(window(), QStringLiteral("التسجيل"), err);
+	}
+	refresh();
+}
+
+void ControlsPanel::refresh()
+{
+	OutputManager &out = OutputManager::get();
+	const bool streaming = out.streaming();
+	m_stream->setText(streaming ? QStringLiteral("⏹ إيقاف البث") : QStringLiteral("● ابدأ البث"));
+	m_stream->setObjectName(streaming ? "live" : "primary");
+	m_stream->style()->unpolish(m_stream);
+	m_stream->style()->polish(m_stream);
+
+	const bool rec = out.recording();
+	m_record->setText(rec ? QStringLiteral("⏹ إيقاف التسجيل") : QStringLiteral("⏺ ابدأ التسجيل"));
+	m_record->setObjectName(rec ? "live" : "");
+	m_record->style()->unpolish(m_record);
+	m_record->style()->polish(m_record);
+
+	const bool replay = out.replayActive();
+	m_replay->setText(replay ? QStringLiteral("إيقاف الإعادة الفورية") : QStringLiteral("الإعادة الفورية"));
+	m_saveReplay->setEnabled(replay);
+	m_vcam->setText(out.virtualCamActive() ? QStringLiteral("إيقاف الكاميرا الافتراضية")
+					       : QStringLiteral("تشغيل الكاميرا الافتراضية"));
+}
