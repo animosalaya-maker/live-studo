@@ -16,7 +16,7 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 {
 	setObjectName("panel");
 	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(8, 8, 8, 8);
+	layout->setContentsMargins(12, 12, 12, 12);
 	layout->setSpacing(6);
 	auto *title = new QLabel(QStringLiteral("التحكم"));
 	title->setObjectName("panelTitle");

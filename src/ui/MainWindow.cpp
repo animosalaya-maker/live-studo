@@ -23,6 +23,7 @@
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTimer>
+#include <algorithm>
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -36,21 +37,26 @@ MainWindow::MainWindow()
 
 	auto *central = new QWidget();
 	auto *root = new QVBoxLayout(central);
-	root->setContentsMargins(8, 6, 8, 4);
-	root->setSpacing(6);
+	root->setContentsMargins(12, 8, 12, 6);
+	root->setSpacing(10);
 	root->addWidget(buildCanvasBar());
 
 	// previews
 	m_previewArea = new QWidget();
+	m_previewArea->setObjectName("previewCard");
+	m_previewArea->setAttribute(Qt::WA_StyledBackground);
 	auto *ph = new QHBoxLayout(m_previewArea);
-	ph->setContentsMargins(0, 0, 0, 0);
-	ph->setSpacing(8);
+	ph->setContentsMargins(14, 14, 14, 14);
+	ph->setSpacing(14);
 	m_wide = new PreviewWidget(Canvas::Wide);
 	m_tall = new PreviewWidget(Canvas::Tall);
 	// 16:9 on the left, 9:16 on the right, as in the design, whatever the UI direction
 	m_previewArea->setLayoutDirection(Qt::LeftToRight);
-	ph->addWidget(m_wide, 76);
-	ph->addWidget(m_tall, 24);
+	ph->addStretch(0);
+	ph->addWidget(m_wide, 1);
+	ph->addWidget(m_tall, 0);
+	ph->addStretch(0);
+	m_previewArea->installEventFilter(this);
 
 	// panels, OBS order from left to right
 	m_panels = new QSplitter(Qt::Horizontal);
@@ -66,9 +72,9 @@ MainWindow::MainWindow()
 	m_panels->addWidget(rtl(new MixerPanel()));
 	m_panels->addWidget(rtl(new TransitionsPanel()));
 	m_panels->addWidget(rtl(m_controls));
-	m_panels->setStretchFactor(0, 2);
-	m_panels->setStretchFactor(1, 3);
-	m_panels->setStretchFactor(2, 5);
+	m_panels->setStretchFactor(0, 3);
+	m_panels->setStretchFactor(1, 4);
+	m_panels->setStretchFactor(2, 4);
 	m_panels->setStretchFactor(3, 2);
 	m_panels->setStretchFactor(4, 2);
 	m_panels->setChildrenCollapsible(false);
@@ -172,16 +178,19 @@ QWidget *MainWindow::buildCanvasBar()
 	auto *h = new QHBoxLayout(bar);
 	h->setContentsMargins(0, 0, 0, 0);
 
-	auto *brand = new QLabel(QStringLiteral("<span style='color:#f6c24a;font-weight:bold;font-size:16px'>live</span>"
-						"<span style='font-size:16px'>.studio</span>"));
+	auto *brand = new QLabel(QStringLiteral("<span style='color:#f6c24a;font-weight:bold'>live</span>"
+						"<span>.studio</span>"));
+	brand->setObjectName("brand");
 	brand->setLayoutDirection(Qt::LeftToRight);
 	h->addWidget(brand);
 	h->addStretch();
 
 	auto *seg = new QWidget();
+	seg->setObjectName("segBar");
+	seg->setAttribute(Qt::WA_StyledBackground);
 	auto *sh = new QHBoxLayout(seg);
-	sh->setContentsMargins(0, 0, 0, 0);
-	sh->setSpacing(0);
+	sh->setContentsMargins(4, 4, 4, 4);
+	sh->setSpacing(4);
 	const QString labels[3] = {QStringLiteral("▭  عريض 16:9"), QStringLiteral("▯  طولي 9:16"), QStringLiteral("▭▯  الاثنين")};
 	for (int i = 0; i < 3; i++) {
 		auto *b = new QToolButton();
@@ -207,8 +216,40 @@ void MainWindow::applyCanvasMode(CanvasMode m)
 	m_wide->setVisible(m != CanvasMode::Tall);
 	m_tall->setVisible(m != CanvasMode::Wide);
 	auto *layout = static_cast<QHBoxLayout *>(m_previewArea->layout());
-	layout->setStretch(0, m == CanvasMode::Dual ? 76 : 1);
-	layout->setStretch(1, m == CanvasMode::Dual ? 24 : 1);
+	// [stretch][wide][tall][stretch]: the outer stretches centre the pair in dual mode
+	const bool dual = m == CanvasMode::Dual;
+	layout->setStretch(0, dual ? 1 : 0);
+	layout->setStretch(1, dual ? 0 : 1);
+	layout->setStretch(2, dual ? 0 : 1);
+	layout->setStretch(3, dual ? 1 : 0);
+	fitTallPreview();
+}
+
+// In dual mode the 9:16 preview gets exactly the width its picture needs,
+// so the two pictures sit side by side instead of across a wide gap.
+void MainWindow::fitTallPreview()
+{
+	if (ObsCore::get().canvasMode() != CanvasMode::Dual) {
+		for (QWidget *w : {static_cast<QWidget *>(m_wide), static_cast<QWidget *>(m_tall)}) {
+			w->setMinimumWidth(0);
+			w->setMaximumWidth(QWIDGETSIZE_MAX);
+		}
+		return;
+	}
+	const QMargins mg = m_previewArea->layout()->contentsMargins();
+	const int h = m_previewArea->height() - mg.top() - mg.bottom();
+	const int availW = m_previewArea->width() - mg.left() - mg.right() - m_previewArea->layout()->spacing();
+	const int tallW = std::max(80, h * 9 / 16 + 8);
+	const int wideW = std::max(160, std::min(h * 16 / 9 + 8, availW - tallW));
+	m_tall->setFixedWidth(tallW);
+	m_wide->setFixedWidth(wideW);
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+	if (watched == m_previewArea && event->type() == QEvent::Resize)
+		fitTallPreview();
+	return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::buildMenus()

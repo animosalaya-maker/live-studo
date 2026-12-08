@@ -14,11 +14,11 @@ class QToolButton;
 namespace Theme {
 inline const QColor gold("#f6c24a");
 inline const QColor goldDark("#c9971f");
-inline const QColor bg("#0d0b07");
-inline const QColor panel("#16130c");
-inline const QColor border("#2a2418");
-inline const QColor text("#f3ead3");
-inline const QColor muted("#9a8f76");
+inline const QColor bg("#0a0907");
+inline const QColor panel("#14120d");
+inline const QColor border("#242017");
+inline const QColor text("#fbf7ee");
+inline const QColor muted("#b3a88f");
 inline const QColor live("#ff3b3b");
 
 void apply(QApplication &app);

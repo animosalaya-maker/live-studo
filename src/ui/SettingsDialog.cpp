@@ -42,6 +42,9 @@ static QWidget *scrollPage(QWidget *content)
 {
 	auto *scroll = new QScrollArea();
 	scroll->setWidgetResizable(true);
+	scroll->setFrameShape(QFrame::NoFrame);
+	scroll->viewport()->setAutoFillBackground(false);
+	content->setAutoFillBackground(false);
 	scroll->setWidget(content);
 	return scroll;
 }
@@ -78,14 +81,19 @@ static QSpinBox *spin(int min, int max, int value, const QString &suffix = {})
 SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent)
 {
 	setWindowTitle(QStringLiteral("الإعدادات"));
-	resize(980, 680);
+	resize(1040, 720);
 
 	auto *layout = new QVBoxLayout(this);
+	layout->setContentsMargins(16, 16, 16, 14);
+	layout->setSpacing(14);
 	auto *body = new QHBoxLayout();
+	body->setSpacing(14);
 	m_nav = new QListWidget();
 	m_nav->setObjectName("settingsNav");
-	m_nav->setFixedWidth(190);
+	m_nav->setFixedWidth(210);
 	m_pages = new QStackedWidget();
+	m_pages->setObjectName("settingsPage");
+	m_pages->setAttribute(Qt::WA_StyledBackground);
 	body->addWidget(m_nav);
 	body->addWidget(m_pages, 1);
 	layout->addLayout(body, 1);
@@ -117,7 +125,30 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent)
 void SettingsDialog::addPage(const QString &name, QWidget *page)
 {
 	m_nav->addItem(name);
-	m_pages->addWidget(page);
+
+	// every page: a clear heading, then roomy, aligned rows
+	for (QFormLayout *form : page->findChildren<QFormLayout *>()) {
+		form->setVerticalSpacing(14);
+		form->setHorizontalSpacing(20);
+		form->setLabelAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+		form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+		if (form->parentWidget() && form->parentWidget()->parentWidget() &&
+		    qobject_cast<QScrollArea *>(form->parentWidget()->parentWidget()->parentWidget()))
+			form->setContentsMargins(4, 0, 4, 8);
+	}
+	auto *wrap = new QWidget();
+	auto *v = new QVBoxLayout(wrap);
+	v->setContentsMargins(22, 18, 22, 12);
+	v->setSpacing(14);
+	auto *title = new QLabel(name);
+	title->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: bold; color: #fbf7ee;"));
+	v->addWidget(title);
+	auto *line = new QFrame();
+	line->setFixedHeight(1);
+	line->setStyleSheet(QStringLiteral("background: #2a2418;"));
+	v->addWidget(line);
+	v->addWidget(page, 1);
+	m_pages->addWidget(wrap);
 }
 
 void SettingsDialog::showPage(Page p)

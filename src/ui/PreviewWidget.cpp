@@ -58,7 +58,7 @@ void PreviewWidget::createDisplay()
 		info.window.display = x11->display();
 	info.window.id = uint32_t(winId());
 #endif
-	m_display = obs_display_create(&info, 0xFF070B0D); // 0xAABBGGRR = #0d0b07
+	m_display = obs_display_create(&info, 0xFF0D1214); // 0xAABBGGRR = #14120d, the card colour
 	if (m_display)
 		obs_display_add_draw_callback(m_display, draw, this);
 }

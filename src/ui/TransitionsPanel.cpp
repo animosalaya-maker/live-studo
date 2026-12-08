@@ -12,7 +12,7 @@ TransitionsPanel::TransitionsPanel(QWidget *parent) : QFrame(parent)
 {
 	setObjectName("panel");
 	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(8, 8, 8, 8);
+	layout->setContentsMargins(12, 12, 12, 12);
 	auto *title = new QLabel(QStringLiteral("الانتقالات"));
 	title->setObjectName("panelTitle");
 	layout->addWidget(title);

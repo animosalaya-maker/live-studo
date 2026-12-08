@@ -36,6 +36,8 @@ private:
 	void selectSource(obs_source_t *src);
 	void setupHotkeys();
 	void updateStatus();
+	void fitTallPreview();
+	bool eventFilter(QObject *watched, QEvent *event) override;
 	void showMessage(const QString &text, bool error);
 
 	PreviewWidget *m_wide;

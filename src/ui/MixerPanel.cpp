@@ -94,7 +94,6 @@ void LevelMeter::paintEvent(QPaintEvent *)
 MixerStrip::MixerStrip(obs_source_t *source, QWidget *parent) : QFrame(parent), m_source(source)
 {
 	setFixedWidth(96);
-	setStyleSheet("MixerStrip{background:#120f09;border:1px solid #2a2418;border-radius:8px;}");
 	auto *v = new QVBoxLayout(this);
 	v->setContentsMargins(6, 6, 6, 6);
 	v->setSpacing(4);
@@ -102,14 +101,14 @@ MixerStrip::MixerStrip(obs_source_t *source, QWidget *parent) : QFrame(parent), 
 	m_name = new QLabel(QT_UTF8(obs_source_get_name(source)));
 	m_name->setAlignment(Qt::AlignCenter);
 	m_name->setWordWrap(true);
-	m_name->setStyleSheet("font-weight:bold;font-size:12px;");
+	m_name->setObjectName("stripName");
 	m_name->setToolTip(m_name->text());
 	m_name->setFixedHeight(m_name->fontMetrics().height() * 2 + 4); // same height for every strip
 	v->addWidget(m_name);
 
 	m_db = new QLabel();
 	m_db->setAlignment(Qt::AlignCenter);
-	m_db->setStyleSheet("color:#9a8f76;font-size:11px;");
+	m_db->setObjectName("stripDb");
 	v->addWidget(m_db);
 
 	auto *mid = new QHBoxLayout();
@@ -288,7 +287,7 @@ MixerPanel::MixerPanel(QWidget *parent) : QFrame(parent)
 {
 	setObjectName("panel");
 	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(8, 8, 8, 8);
+	layout->setContentsMargins(12, 12, 12, 12);
 	auto *header = new QHBoxLayout();
 	auto *title = new QLabel(QStringLiteral("خلاط الصوت"));
 	title->setObjectName("panelTitle");
@@ -326,7 +325,7 @@ MixerPanel::MixerPanel(QWidget *parent) : QFrame(parent)
 	m_empty = new QLabel(QStringLiteral("ما في أصوات بالمشهد.\nاضغط + فوق لتضيف مايك أو صوت الكمبيوتر."));
 	m_empty->setAlignment(Qt::AlignCenter);
 	m_empty->setWordWrap(true);
-	m_empty->setStyleSheet(QStringLiteral("color: #7d735d; padding: 12px;"));
+	m_empty->setObjectName("emptyHint");
 	m_strips->addWidget(m_empty, 1);
 	m_strips->addStretch();
 	scroll->setWidget(content);

@@ -17,6 +17,9 @@
     <file>ui/chevron-up-hover@2x.png</file>
     <file>ui/chevron-up.png</file>
     <file>ui/chevron-up@2x.png</file>
+    <file>fonts/Alexandria-Variable.ttf</file>
+    <file>fonts/ReadexPro-Variable.ttf</file>
+    <file>fonts/Rubik-Variable.ttf</file>
     <file>fonts/Almarai-Bold.ttf</file>
     <file>fonts/Almarai-Regular.ttf</file>
     <file>fonts/Cairo-Variable.ttf</file>
