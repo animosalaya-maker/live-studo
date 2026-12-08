@@ -3,6 +3,7 @@
 #include "obs/OutputManager.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
+#include "ui/UiSounds.h"
 
 #include <QApplication>
 #include <QDateTime>
@@ -107,6 +108,7 @@ int main(int argc, char *argv[])
 		app.installTranslator(qtTr);
 
 	Theme::apply(app);
+	UiSounds::install(app);
 	openLog();
 	blog(LOG_INFO, "[live.studio] version %s, libobs %s", LS_VERSION, obs_get_version_string());
 

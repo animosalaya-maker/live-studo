@@ -4,6 +4,7 @@
 #include "Theme.h"
 #include "obs/OutputManager.h"
 
+#include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
@@ -28,7 +29,6 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	m_record = new QPushButton();
 	m_replay = new QPushButton();
 	m_saveReplay = Theme::iconButton("save", QStringLiteral("احفظ آخر ثواني (الإعادة الفورية)"));
-	m_saveReplay->setFixedSize(34, 34);
 	m_vcam = new QPushButton();
 	auto *settings = new QPushButton(QStringLiteral("الإعدادات"));
 	auto *exit = new QPushButton(QStringLiteral("خروج"));
@@ -77,6 +77,7 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	connect(&out, &OutputManager::replayChanged, this, &ControlsPanel::refresh);
 	connect(&out, &OutputManager::virtualCamChanged, this, &ControlsPanel::refresh);
 	connect(&out, &OutputManager::destinationsChanged, this, &ControlsPanel::refresh);
+	connect(Theme::notifier(), &Theme::Notifier::changed, this, &ControlsPanel::refresh);
 	refresh();
 }
 
@@ -126,6 +127,17 @@ void ControlsPanel::refresh()
 	m_stream->setObjectName(streaming ? "live" : "primary");
 	m_stream->style()->unpolish(m_stream);
 	m_stream->style()->polish(m_stream);
+	// soft glow under the main button: theme colour, red while live
+	auto *glow = qobject_cast<QGraphicsDropShadowEffect *>(m_stream->graphicsEffect());
+	if (!glow) {
+		glow = new QGraphicsDropShadowEffect(m_stream);
+		glow->setBlurRadius(26);
+		glow->setOffset(0, 4);
+		m_stream->setGraphicsEffect(glow);
+	}
+	QColor glowColor = streaming ? Theme::live : Theme::current().accent;
+	glowColor.setAlpha(streaming ? 120 : 85);
+	glow->setColor(glowColor);
 
 	const bool rec = out.recording();
 	m_record->setText(rec ? QStringLiteral("⏹ إيقاف التسجيل") : QStringLiteral("⏺ ابدأ التسجيل"));

@@ -1,6 +1,7 @@
 #include "SettingsDialog.h"
 
 #include "Theme.h"
+#include "UiSounds.h"
 #include "app/Settings.h"
 #include "obs/ObsCore.h"
 #include "obs/OutputManager.h"
@@ -11,6 +12,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QCheckBox>
+#include <QSlider>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
@@ -211,6 +213,31 @@ QWidget *SettingsDialog::pageGeneral()
 	form->addRow(m_confirmStart);
 	form->addRow(m_confirmStop);
 	form->addRow(m_recordWithStream);
+
+	// Hover sounds (same styles as Dismo); every change plays a preview.
+	m_hoverSounds = new QCheckBox(QStringLiteral("صوت خفيف لما يمرق الماوس على الأزرار"));
+	m_hoverSounds->setChecked(s.flag("app/hover_sounds", true));
+	m_hoverStyle = new QComboBox();
+	for (const auto &st : UiSounds::styles())
+		m_hoverStyle->addItem(st.second, st.first);
+	m_hoverStyle->setCurrentIndex(
+		std::max(0, m_hoverStyle->findData(s.integer("app/hover_sound", UiSounds::defaultStyle()))));
+	m_hoverVolume = new QSlider(Qt::Horizontal);
+	m_hoverVolume->setLayoutDirection(Qt::LeftToRight); // Qt fills the wrong side of a right-to-left slider
+	m_hoverVolume->setRange(0, 100);
+	m_hoverVolume->setValue(s.integer("app/hover_volume", 35));
+	auto previewTick = [this]() { UiSounds::preview(m_hoverStyle->currentData().toInt(), m_hoverVolume->value()); };
+	connect(m_hoverStyle, qOverload<int>(&QComboBox::activated), this, previewTick);
+	connect(m_hoverVolume, &QSlider::sliderReleased, this, previewTick);
+	auto syncHover = [this]() {
+		m_hoverStyle->setEnabled(m_hoverSounds->isChecked());
+		m_hoverVolume->setEnabled(m_hoverSounds->isChecked());
+	};
+	connect(m_hoverSounds, &QCheckBox::toggled, this, syncHover);
+	syncHover();
+	form->addRow(m_hoverSounds);
+	form->addRow(QStringLiteral("نوع الصوت"), m_hoverStyle);
+	form->addRow(QStringLiteral("علوّ الصوت"), m_hoverVolume);
 	form->addRow(hint(QStringLiteral("تغيير اللغة بيتطبّق بعد إعادة تشغيل البرنامج.")));
 	return scrollPage(w);
 }
@@ -603,6 +630,10 @@ void SettingsDialog::save()
 	s.setValue("app/confirm_start", m_confirmStart->isChecked());
 	s.setValue("app/confirm_stop", m_confirmStop->isChecked());
 	s.setValue("app/record_with_stream", m_recordWithStream->isChecked());
+	s.setValue("app/hover_sounds", m_hoverSounds->isChecked());
+	s.setValue("app/hover_sound", m_hoverStyle->currentData());
+	s.setValue("app/hover_volume", m_hoverVolume->value());
+	UiSounds::reload();
 
 	s.setValue("stream/title", m_title->text().trimmed());
 	s.setValue("stream/description", m_description->toPlainText());

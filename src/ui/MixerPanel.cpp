@@ -12,6 +12,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
+#include <QEvent>
 #include <QScrollArea>
 #include <QSlider>
 #include <QTimer>
@@ -28,7 +29,7 @@ LevelMeter::LevelMeter(QWidget *parent) : QWidget(parent)
 	m_level[0] = kMinDb;
 	m_level[1] = kMinDb;
 	setMinimumWidth(14);
-	setMinimumHeight(80);
+	setMinimumHeight(40);
 }
 
 void LevelMeter::setLevels(float l, float r)
@@ -96,9 +97,9 @@ void LevelMeter::paintEvent(QPaintEvent *)
 
 MixerStrip::MixerStrip(obs_source_t *source, QWidget *parent) : QFrame(parent), m_source(source)
 {
-	setFixedWidth(96);
+	setFixedWidth(90);
 	auto *v = new QVBoxLayout(this);
-	v->setContentsMargins(6, 6, 6, 6);
+	v->setContentsMargins(5, 6, 5, 6);
 	v->setSpacing(4);
 
 	m_name = new QLabel(QT_UTF8(obs_source_get_name(source)));
@@ -107,6 +108,7 @@ MixerStrip::MixerStrip(obs_source_t *source, QWidget *parent) : QFrame(parent), 
 	m_name->setObjectName("stripName");
 	m_name->setToolTip(m_name->text());
 	m_name->setFixedHeight(m_name->fontMetrics().height() * 2 + 4); // same height for every strip
+
 	v->addWidget(m_name);
 
 	m_db = new QLabel();
@@ -136,6 +138,10 @@ MixerStrip::MixerStrip(obs_source_t *source, QWidget *parent) : QFrame(parent), 
 	m_mute->setCheckable(true);
 	auto *fx = Theme::iconButton("filter", QStringLiteral("فلاتر الصوت"));
 	auto *more = Theme::iconButton("dots", QStringLiteral("خيارات"));
+	for (QToolButton *b : {m_mute, fx, more}) { // smaller round buttons so three fit in a strip
+		b->setFixedSize(24, 24);
+		b->setIconSize(QSize(14, 14));
+	}
 	buttons->addStretch();
 	buttons->addWidget(m_mute);
 	buttons->addWidget(fx);
@@ -340,6 +346,19 @@ MixerPanel::MixerPanel(QWidget *parent) : QFrame(parent)
 	m_strips->addStretch();
 	scroll->setWidget(content);
 	layout->addWidget(scroll, 1);
+	// strips always exactly as tall as the visible area (the wrapped names would
+	// otherwise make QScrollArea size them taller and hide the buttons at the bottom)
+	struct FitHeight : QObject {
+		QWidget *content;
+		FitHeight(QObject *parent, QWidget *c) : QObject(parent), content(c) {}
+		bool eventFilter(QObject *obj, QEvent *ev) override
+		{
+			if (ev->type() == QEvent::Resize)
+				content->setFixedHeight(static_cast<QWidget *>(obj)->height());
+			return false;
+		}
+	};
+	scroll->viewport()->installEventFilter(new FitHeight(scroll, content));
 
 	m_timer = new QTimer(this);
 	m_timer->setInterval(33);

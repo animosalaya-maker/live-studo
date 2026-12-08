@@ -4,6 +4,7 @@
 #include <QHash>
 
 class QCheckBox;
+class QSlider;
 class QComboBox;
 class QKeySequenceEdit;
 class QLineEdit;
@@ -55,6 +56,9 @@ private:
 	QString m_originalTheme;
 	bool m_saved = false;
 	QCheckBox *m_confirmStart, *m_confirmStop, *m_recordWithStream;
+	QCheckBox *m_hoverSounds;
+	QComboBox *m_hoverStyle;
+	QSlider *m_hoverVolume;
 	// stream
 	QLineEdit *m_title;
 	QPlainTextEdit *m_description;

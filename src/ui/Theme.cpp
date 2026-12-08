@@ -85,61 +85,71 @@ public:
 static const char *kStyle = R"(
 * { outline: 0; }
 QWidget { background: transparent; color: {text}; font-family: "{font}"; font-size: 14px; }
-QMainWindow, QDialog, QMessageBox, QInputDialog, QFileDialog, QColorDialog, QFontDialog { background: {bg}; }
+QMainWindow, QDialog, QMessageBox, QInputDialog, QFileDialog, QColorDialog, QFontDialog {
+  background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {bgTop}, stop:0.35 {bg}, stop:1 {bg}); }
 QMainWindow::separator, QSplitter::handle { background: transparent; }
 QSplitter::handle:horizontal { width: {gap}px; }
 QSplitter::handle:vertical { height: {gap}px; }
 
-QMenuBar { background: {bg}; padding: 4px 8px; }
+QMenuBar { background: transparent; padding: 4px 8px; }
 QMenuBar::item { padding: 7px 14px; background: transparent; border-radius: {rItem}px; color: {text2}; }
 QMenuBar::item:selected { background: {hover}; color: {accentText}; }
-QMenu { background: {raised}; border: 1px solid {line}; border-radius: {rCtrl}px; padding: 6px; }
+QMenu { background: {raised}; border: 1px solid {cardEdge}; border-radius: {rCtrl}px; padding: 6px; }
 QMenu::item { padding: 8px 26px; border-radius: {rItem}px; background: transparent; color: {text}; }
-QMenu::item:selected { background: {accent}; color: {onAccent}; }
+QMenu::item:selected { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentHi}, stop:1 {accent}); color: {onAccent}; }
 QMenu::item:disabled { color: {disabled}; }
 QMenu::section { color: {accentText}; padding: 6px 12px; font-weight: bold; }
 QMenu::indicator { width: 14px; height: 14px; }
 QMenu::indicator:checked { image: url("{img}/check-muted.png"); }
 QMenu::separator { height: 1px; background: {line}; margin: 5px 10px; }
 
-QFrame#panel { background: {card}; border: 1px solid {cardBorder}; border-radius: {rCard}px; }
-QLabel#panelTitle { color: {titleColor}; font-weight: bold; font-size: 15px; padding: 2px 4px 8px 4px; }
-QWidget#previewCard { background: {card}; border: 1px solid {cardBorder}; border-radius: {rCard}px; }
+QFrame#panel { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {cardTop}, stop:1 {card});
+  border: 1px solid {cardEdge}; border-bottom: 2px solid {cardShade}; border-radius: {rCard}px; }
+QLabel#panelTitle { color: {titleColor}; font-weight: bold; font-size: 16px; padding: 2px 4px 10px 4px; }
+QWidget#previewCard { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {cardTop}, stop:1 {card});
+  border: 1px solid {cardEdge}; border-bottom: 2px solid {cardShade}; border-radius: {rCard}px; }
 QLabel#hint, QLabel#emptyHint { color: {muted}; }
 QLabel#emptyHint { padding: 14px; }
-QLabel#brand { font-size: 17px; color: {text}; }
+QLabel#brand { font-size: 20px; font-weight: bold; color: {text}; }
 QLabel#pageTitle { font-size: 21px; font-weight: bold; color: {text}; }
 QFrame#pageLine { background: {line}; border: 0; }
 
-QPushButton { background: {raised}; border: 1px solid {line}; border-radius: {rCtrl}px; padding: 9px 16px; color: {text}; }
-QPushButton:hover { background: {hover}; border-color: {accent}; color: {accentText}; }
-QPushButton:pressed { background: {pressed}; }
+QPushButton { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {raisedTop}, stop:1 {raised});
+  border: 1px solid {line}; border-bottom-color: {lineShade}; border-radius: {rCtrl}px; padding: 10px 18px; color: {text}; font-weight: 500; }
+QPushButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {tintTop}, stop:1 {tint}); border-color: {accent}; color: {accentText}; }
+QPushButton:pressed { background: {pressed}; border-color: {accentLo}; padding-top: 11px; padding-bottom: 9px; }
 QPushButton:disabled { color: {disabled}; border-color: {cardBorder}; background: {card}; }
-QPushButton:checked { background: {sel}; border-color: {accent}; color: {accentText}; }
-QPushButton#primary { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentHi}, stop:1 {accentLo}); color: {onAccent}; border: 0; font-weight: bold; }
-QPushButton#primary:hover { background: {accentHi}; color: {onAccent}; }
-QPushButton#primary:disabled { background: {pressed}; color: {disabled}; }
-QPushButton#primary:checked, QPushButton#live { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ff5a5a, stop:1 #e02f2f); color: white; border: 0; font-weight: bold; }
-QPushButton#danger { color: #ff6b6b; }
-QPushButton#danger:hover { border-color: #ff6b6b; color: #ff5252; }
+QPushButton:checked { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {tintTop}, stop:1 {sel}); border-color: {accent}; color: {accentText}; }
+QPushButton#primary { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentHi}, stop:0.5 {accent}, stop:1 {accentLo});
+  color: {onAccent}; border: 1px solid {accentEdge}; border-top-color: {accentShine}; font-weight: bold; font-size: 15px; padding: 12px 18px; }
+QPushButton#primary:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentShine}, stop:0.5 {accentHi}, stop:1 {accent}); color: {onAccent}; border-color: {accentEdge}; }
+QPushButton#primary:pressed { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentLo}, stop:1 {accent}); padding-top: 13px; padding-bottom: 11px; }
+QPushButton#primary:disabled { background: {pressed}; color: {disabled}; border-color: {line}; }
+QPushButton#primary:checked, QPushButton#live { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ff6b6b, stop:0.5 #f23d3d, stop:1 #d42a2a);
+  color: white; border: 1px solid #a81e1e; border-top-color: #ff9a9a; font-weight: bold; }
+QPushButton#live:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ff8080, stop:0.5 #ff4d4d, stop:1 #e03535); color: white; }
+QPushButton#danger { background: rgba(255,90,90,0.06); border: 1px solid rgba(255,90,90,0.30); color: #ff7b7b; }
+QPushButton#danger:hover { background: rgba(255,90,90,0.15); border-color: #ff6b6b; color: #ff8a8a; }
 
 QToolButton { background: transparent; border: 1px solid transparent; border-radius: {rItem}px; padding: 5px; color: {text}; }
 QToolButton:hover { border-color: {line}; background: {hover}; color: {accentText}; }
 QToolButton:checked { background: {sel}; color: {accentText}; border-color: {accent}; }
-QToolButton#icon { padding: 0; border: 1px solid transparent; border-radius: {rItem}px; background: transparent; }
-QToolButton#icon:hover { background: {hover}; border-color: {line}; }
-QToolButton#icon:pressed { background: {pressed}; }
+QToolButton#icon { padding: 0; border: 1px solid {line}; border-radius: 15px;
+  background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {raisedTop}, stop:1 {raised}); }
+QToolButton#icon:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {tintTop}, stop:1 {tint}); border-color: {accent}; }
+QToolButton#icon:pressed { background: {pressed}; border-color: {accentLo}; }
+QToolButton#icon:disabled { background: transparent; border-color: {cardBorder}; }
 QToolButton#icon:checked { background: rgba(255,80,80,0.15); border-color: rgba(255,80,80,0.45); }
 QToolButton#icon::menu-indicator { image: none; width: 0; }
-QWidget#segBar { background: {card}; border: 1px solid {cardBorder}; border-radius: {rSeg}px; }
+QWidget#segBar { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {card}, stop:1 {cardTop}); border: 1px solid {cardEdge}; border-radius: {rSeg}px; }
 QToolButton#seg { padding: 7px 18px; border: 0; border-radius: {rSegIn}px; color: {text2}; }
 QToolButton#seg:hover { background: {hover}; color: {accentText}; }
-QToolButton#seg:checked { background: {accent}; color: {onAccent}; font-weight: bold; }
+QToolButton#seg:checked { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentHi}, stop:0.5 {accent}, stop:1 {accentLo}); color: {onAccent}; font-weight: bold; border: 1px solid {accentEdge}; border-top-color: {accentShine}; }
 
 QListWidget, QTreeWidget, QTableWidget, QListView { background: {input}; border: 1px solid {inputBorder}; border-radius: {rList}px; padding: 6px; }
 QListWidget::item { padding: 8px 10px; border-radius: {rItem}px; margin: 1px 0; color: {text}; }
 QListWidget::item:hover { background: {hover}; }
-QListWidget::item:selected { background: {sel}; color: {selText}; }
+QListWidget::item:selected { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {tintTop}, stop:1 {sel}); color: {selText}; border: 1px solid {selEdge}; }
 
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit, QKeySequenceEdit {
   background: {input}; border: 1px solid {line}; border-radius: {rInput}px; padding: 7px 10px; color: {text};
@@ -180,11 +190,11 @@ QGroupBox { background: transparent; border: 0; border-top: 1px solid {line}; ma
 QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0 0 0 10px; color: {titleColor}; font-weight: bold; font-size: 15px; }
 
 QSlider::groove:horizontal { height: 6px; background: {pressed}; border-radius: 3px; }
-QSlider::sub-page:horizontal { background: {accent}; border-radius: 3px; }
-QSlider::handle:horizontal { width: 16px; margin: -6px 0; background: {accentHi}; border: 2px solid {card}; border-radius: 9px; }
+QSlider::sub-page:horizontal { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 {accentLo}, stop:1 {accentHi}); border-radius: 3px; }
+QSlider::handle:horizontal { width: 16px; margin: -6px 0; background: qradialgradient(cx:0.5,cy:0.35,radius:0.7, fx:0.5,fy:0.3, stop:0 {accentShine}, stop:1 {accent}); border: 2px solid {card}; border-radius: 9px; }
 QSlider::groove:vertical { width: 6px; background: {pressed}; border-radius: 3px; }
-QSlider::add-page:vertical { background: {accent}; border-radius: 3px; }
-QSlider::handle:vertical { height: 16px; margin: 0 -6px; background: {accentHi}; border: 2px solid {card}; border-radius: 9px; }
+QSlider::add-page:vertical { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentHi}, stop:1 {accentLo}); border-radius: 3px; }
+QSlider::handle:vertical { height: 16px; margin: 0 -6px; background: qradialgradient(cx:0.5,cy:0.35,radius:0.7, fx:0.5,fy:0.3, stop:0 {accentShine}, stop:1 {accent}); border: 2px solid {card}; border-radius: 9px; }
 
 QScrollBar:vertical { width: 10px; background: transparent; margin: 4px 1px; }
 QScrollBar:horizontal { height: 10px; background: transparent; margin: 1px 4px; }
@@ -197,18 +207,19 @@ QScrollArea { border: 0; background: transparent; }
 QTabWidget::pane { border: 1px solid {cardBorder}; border-radius: {rCtrl}px; }
 QTabBar::tab { background: {card}; padding: 8px 16px; border: 1px solid {cardBorder}; border-radius: {rItem}px; margin: 2px; }
 QTabBar::tab:selected { color: {onAccent}; background: {accent}; }
-QStatusBar { background: {bg}; color: {muted}; }
+QStatusBar { background: transparent; color: {muted}; }
 QStatusBar::item { border: 0; }
 QStatusBar QLabel { color: {text2}; padding: 2px 10px; }
 QToolTip { background: {raised}; color: {text}; border: 1px solid {accent}; border-radius: 8px; padding: 6px; }
 
 QListWidget#settingsNav { background: {card}; border: 1px solid {cardBorder}; border-radius: {rCard}px; padding: 8px; font-size: 15px; }
 QListWidget#settingsNav::item { padding: 12px 16px; border-radius: {rCtrl}px; margin: 2px 0; color: {text2}; }
-QListWidget#settingsNav::item:selected { background: {accent}; color: {onAccent}; font-weight: bold; }
-QWidget#settingsPage { background: {card}; border: 1px solid {cardBorder}; border-radius: {rCard}px; }
+QListWidget#settingsNav::item:selected { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentHi}, stop:0.5 {accent}, stop:1 {accentLo}); color: {onAccent}; font-weight: bold; }
+QWidget#settingsPage { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {cardTop}, stop:1 {card}); border: 1px solid {cardEdge}; border-radius: {rCard}px; }
 QFrame#accountRow { background: {raised}; border: 1px solid {line}; border-radius: {rCtrl}px; }
 
-MixerStrip { background: {raised}; border: 1px solid {line}; border-radius: {rCtrl}px; }
+MixerStrip { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {raisedTop}, stop:1 {raised}); border: 1px solid {line}; border-radius: {rCtrl}px; }
+MixerStrip QToolButton#icon { border-radius: 12px; }
 QLabel#stripName { font-weight: bold; font-size: 13px; color: {text}; }
 QLabel#stripDb { color: {muted}; font-size: 12px; }
 )";
@@ -335,8 +346,27 @@ static void restyle()
 	p.setColor(QPalette::Link, t.accentText);
 	QApplication::setPalette(p);
 
+	// derived shades for depth: lit tops, tinted hovers, gold-touched edges
+	auto mix = [](const QColor &a, const QColor &b, double k) {
+		return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * k, a.greenF() + (b.greenF() - a.greenF()) * k,
+					a.blueF() + (b.blueF() - a.blueF()) * k);
+	};
+	const bool light = t.bg.lightnessF() > 0.5;
+	const QColor white(255, 255, 255), black(0, 0, 0);
+	const QColor lit = light ? white : mix(white, t.accent, 0.5);
 	QString css = QString::fromUtf8(kStyle);
 	const QList<QPair<QString, QColor>> colors = {
+		{"bgTop", mix(t.bg, t.accent, light ? 0.05 : 0.04)},
+		{"cardTop", mix(t.card, lit, light ? 0.6 : 0.045)},
+		{"cardEdge", mix(t.cardBorder, t.accent, 0.16)},
+		{"cardShade", mix(t.cardBorder, black, light ? 0.12 : 0.35)},
+		{"raisedTop", mix(t.raised, lit, light ? 0.7 : 0.06)},
+		{"lineShade", mix(t.line, black, light ? 0.12 : 0.35)},
+		{"tintTop", mix(t.raised, t.accent, 0.20)},
+		{"tint", mix(t.raised, t.accent, 0.10)},
+		{"selEdge", mix(t.sel, t.accent, 0.45)},
+		{"accentShine", mix(t.accentHi, white, 0.35)},
+		{"accentEdge", mix(t.accentLo, black, 0.25)},
 		{"bg", t.bg}, {"card", t.card}, {"cardBorder", t.cardBorder}, {"raised", t.raised}, {"input", t.input},
 		{"inputBorder", t.inputBorder}, {"lineHover", t.lineHover}, {"line", t.line}, {"hover", t.hover},
 		{"pressed", t.pressed}, {"text2", t.text2}, {"text", t.text}, {"muted", t.muted}, {"disabled", t.disabled},
@@ -495,7 +525,7 @@ QToolButton *Theme::iconButton(const QString &name, const QString &tooltip)
 	b->setObjectName("icon");
 	setButtonIcon(b, name);
 	b->setIconSize(QSize(16, 16));
-	b->setFixedSize(28, 28);
+	b->setFixedSize(30, 30);
 	b->setToolTip(tooltip);
 	b->setAutoRaise(true);
 	b->setCursor(Qt::PointingHandCursor);

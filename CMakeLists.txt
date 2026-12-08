@@ -75,6 +75,8 @@ set(LS_SOURCES
   src/ui/SettingsDialog.h
   src/ui/Theme.cpp
   src/ui/Theme.h
+  src/ui/UiSounds.cpp
+  src/ui/UiSounds.h
   resources/resources.qrc
 )
 
@@ -90,7 +92,7 @@ target_compile_definitions(live-studio PRIVATE LS_VERSION="${PROJECT_VERSION}")
 
 if(WIN32)
   set_target_properties(live-studio PROPERTIES WIN32_EXECUTABLE ON OUTPUT_NAME "live.studio")
-  target_link_libraries(live-studio PRIVATE Advapi32)
+  target_link_libraries(live-studio PRIVATE Advapi32 Winmm)
   target_compile_definitions(live-studio PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
   target_compile_options(live-studio PRIVATE /utf-8)
 elseif(UNIX AND NOT APPLE)

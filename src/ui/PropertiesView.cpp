@@ -146,6 +146,7 @@ void PropertiesView::addProperty(obs_property_t *p, QFormLayout *form)
 			auto *h = new QHBoxLayout(box);
 			h->setContentsMargins(0, 0, 0, 0);
 			auto *slider = new QSlider(Qt::Horizontal);
+			slider->setLayoutDirection(Qt::LeftToRight); // Qt fills the wrong side of a right-to-left slider
 			slider->setRange(mn, mx);
 			slider->setSingleStep(std::max(step, 1));
 			slider->setValue(val);
@@ -176,6 +177,7 @@ void PropertiesView::addProperty(obs_property_t *p, QFormLayout *form)
 			auto *h = new QHBoxLayout(box);
 			h->setContentsMargins(0, 0, 0, 0);
 			auto *slider = new QSlider(Qt::Horizontal);
+			slider->setLayoutDirection(Qt::LeftToRight); // Qt fills the wrong side of a right-to-left slider
 			const double s = step > 0 ? step : 0.01;
 			slider->setRange(int(mn / s), int(mx / s));
 			slider->setValue(int(spin->value() / s));
