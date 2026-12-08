@@ -9,6 +9,7 @@ class ControlsPanel;
 class PreviewWidget;
 class QLabel;
 class QShortcut;
+class QMenuBar;
 class QSplitter;
 class QToolButton;
 class SourcesPanel;
@@ -31,6 +32,7 @@ protected:
 private:
 	void buildMenus();
 	QWidget *buildCanvasBar();
+	void resetLayout();
 	void applyCanvasMode(CanvasMode m);
 	void openSettings(int page = 0);
 	void selectSource(obs_source_t *src);
@@ -43,6 +45,7 @@ private:
 	PreviewWidget *m_wide;
 	PreviewWidget *m_tall;
 	QWidget *m_previewArea;
+	QMenuBar *m_menu = nullptr;
 	QSplitter *m_vsplit;
 	QSplitter *m_panels;
 	SourcesPanel *m_sources;

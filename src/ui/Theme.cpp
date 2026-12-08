@@ -87,11 +87,12 @@ static const char *kStyle = R"(
 QWidget { background: transparent; color: {text}; font-family: "{font}"; font-size: 14px; }
 QMainWindow, QDialog, QMessageBox, QInputDialog, QFileDialog, QColorDialog, QFontDialog {
   background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {bgTop}, stop:0.35 {bg}, stop:1 {bg}); }
-QMainWindow::separator, QSplitter::handle { background: transparent; }
+QMainWindow::separator { background: transparent; }
+QSplitter::handle { background: transparent; }
 QSplitter::handle:horizontal { width: {gap}px; }
 QSplitter::handle:vertical { height: {gap}px; }
 
-QMenuBar { background: transparent; padding: 4px 8px; }
+QMenuBar { background: transparent; padding: 2px 0; }
 QMenuBar::item { padding: 7px 14px; background: transparent; border-radius: {rItem}px; color: {text2}; }
 QMenuBar::item:selected { background: {hover}; color: {accentText}; }
 QMenu { background: {raised}; border: 1px solid {cardEdge}; border-radius: {rCtrl}px; padding: 6px; }

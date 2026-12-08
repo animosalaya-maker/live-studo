@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QToolButton>
 #include <QStyle>
 #include <QVBoxLayout>
@@ -34,16 +35,29 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	auto *exit = new QPushButton(QStringLiteral("خروج"));
 	exit->setObjectName("danger");
 
-	layout->addWidget(m_stream);
-	layout->addWidget(m_record);
+	// the buttons scroll when the panel is made short, so the preview above can
+	// be dragged as big as the user likes
+	auto *body = new QWidget();
+	auto *bl = new QVBoxLayout(body);
+	bl->setContentsMargins(0, 2, 0, 2);
+	bl->setSpacing(6);
+	bl->addWidget(m_stream);
+	bl->addWidget(m_record);
 	auto *replayRow = new QHBoxLayout();
 	replayRow->addWidget(m_replay, 1);
 	replayRow->addWidget(m_saveReplay);
-	layout->addLayout(replayRow);
-	layout->addWidget(m_vcam);
-	layout->addStretch();
-	layout->addWidget(settings);
-	layout->addWidget(exit);
+	bl->addLayout(replayRow);
+	bl->addWidget(m_vcam);
+	bl->addStretch();
+	bl->addWidget(settings);
+	bl->addWidget(exit);
+	auto *scroll = new QScrollArea();
+	scroll->setWidgetResizable(true);
+	scroll->setFrameShape(QFrame::NoFrame);
+	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	scroll->setWidget(body);
+	scroll->setMinimumHeight(60);
+	layout->addWidget(scroll, 1);
 
 	OutputManager &out = OutputManager::get();
 	connect(m_stream, &QPushButton::clicked, this, &ControlsPanel::toggleStreaming);

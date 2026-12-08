@@ -20,6 +20,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QShortcut>
+#include "GripSplitter.h"
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTimer>
@@ -39,7 +40,6 @@ MainWindow::MainWindow()
 	auto *root = new QVBoxLayout(central);
 	root->setContentsMargins(12, 8, 12, 6);
 	root->setSpacing(10);
-	root->addWidget(buildCanvasBar());
 
 	// previews
 	m_previewArea = new QWidget();
@@ -59,7 +59,7 @@ MainWindow::MainWindow()
 	m_previewArea->installEventFilter(this);
 
 	// panels, OBS order from left to right
-	m_panels = new QSplitter(Qt::Horizontal);
+	m_panels = new GripSplitter(Qt::Horizontal);
 	m_panels->setLayoutDirection(Qt::LeftToRight);
 	auto rtl = [](QWidget *w) {
 		w->setLayoutDirection(Qt::RightToLeft);
@@ -79,9 +79,9 @@ MainWindow::MainWindow()
 	m_panels->setStretchFactor(4, 2);
 	m_panels->setChildrenCollapsible(false);
 	for (int i = 0; i < m_panels->count(); i++)
-		m_panels->widget(i)->setMinimumWidth(i == 2 ? 220 : 180);
+		m_panels->widget(i)->setMinimumWidth(QList<int>{200, 250, 200, 150, 190}[i]); // room for each toolbar
 
-	m_vsplit = new QSplitter(Qt::Vertical);
+	m_vsplit = new GripSplitter(Qt::Vertical);
 	m_vsplit->addWidget(m_previewArea);
 	m_vsplit->addWidget(m_panels);
 	m_vsplit->setStretchFactor(0, 3);
@@ -100,7 +100,28 @@ MainWindow::MainWindow()
 	statusBar()->addPermanentWidget(m_recTime);
 	statusBar()->addPermanentWidget(m_stats);
 
+	// top row: the menus, the 16:9 / 9:16 switch right after «مساعدة», and the name at the far end
+	m_menu = new QMenuBar();
+	m_menu->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
 	buildMenus();
+	// outside the window's own menu slot QMenuBar only asks for room for its "»"
+	// button, so give it the width of all its titles (again after a font change)
+	auto fitMenu = [this]() {
+		const QFontMetrics fm(m_menu->font());
+		int w = 24;
+		for (QAction *a : m_menu->actions())
+			w += fm.horizontalAdvance(a->text()) + 40;
+		m_menu->setFixedWidth(w);
+	};
+	fitMenu();
+	connect(Theme::notifier(), &Theme::Notifier::changed, this, fitMenu);
+	auto *top = new QWidget();
+	auto *th = new QHBoxLayout(top);
+	th->setContentsMargins(4, 6, 16, 2);
+	th->setSpacing(10);
+	th->addWidget(m_menu, 0, Qt::AlignVCenter);
+	th->addWidget(buildCanvasBar(), 1);
+	setMenuWidget(top);
 
 	// selection: preview <-> sources list
 	for (PreviewWidget *p : {m_wide, m_tall}) {
@@ -143,15 +164,10 @@ MainWindow::MainWindow()
 
 	Settings &s = Settings::get();
 	restoreGeometry(s.value("window/geometry").toByteArray());
-	if (!m_vsplit->restoreState(s.value("window/vsplit").toByteArray())) {
-		// first run: the panels' size hints would otherwise take half the
-		// window; give the preview the larger share like other studio apps
-		QTimer::singleShot(0, this, [this]() {
-			const int h = m_vsplit->height();
-			m_vsplit->setSizes({h * 63 / 100, h - h * 63 / 100});
-		});
-	}
+	const bool restored = m_vsplit->restoreState(s.value("window/vsplit").toByteArray());
 	m_panels->restoreState(s.value("window/panels").toByteArray());
+	if (!restored)
+		QTimer::singleShot(0, this, &MainWindow::resetLayout);
 	updateStatus();
 
 	// first run: send the user to link accounts
@@ -178,6 +194,7 @@ QWidget *MainWindow::buildCanvasBar()
 	auto *h = new QHBoxLayout(bar);
 	h->setContentsMargins(0, 0, 0, 0);
 
+	h->setSpacing(10);
 	auto *brand = new QLabel();
 	brand->setObjectName("brand");
 	auto paintBrand = [brand]() {
@@ -187,8 +204,6 @@ QWidget *MainWindow::buildCanvasBar()
 	paintBrand();
 	connect(Theme::notifier(), &Theme::Notifier::changed, brand, paintBrand);
 	brand->setLayoutDirection(Qt::LeftToRight);
-	h->addWidget(brand);
-	h->addStretch();
 
 	auto *seg = new QWidget();
 	seg->setObjectName("segBar");
@@ -207,11 +222,12 @@ QWidget *MainWindow::buildCanvasBar()
 		sh->addWidget(b);
 		m_modeButtons[i] = b;
 	}
-	h->addWidget(seg);
+	h->addWidget(seg, 0, Qt::AlignVCenter);
 	h->addStretch();
 
 	m_liveBadge = new QLabel();
-	h->addWidget(m_liveBadge);
+	h->addWidget(m_liveBadge, 0, Qt::AlignVCenter);
+	h->addWidget(brand, 0, Qt::AlignVCenter);
 	return bar;
 }
 
@@ -257,9 +273,23 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 	return QMainWindow::eventFilter(watched, event);
 }
 
+// Default sizes: the preview gets the larger share like other studio apps, and the
+// panels split the width by their stretch factors (scenes 3, sources 4, mixer 4, 2, 2).
+void MainWindow::resetLayout()
+{
+	const int h = m_vsplit->height();
+	m_vsplit->setSizes({h * 63 / 100, h - h * 63 / 100});
+	const int w = m_panels->width();
+	const int parts[] = {3, 4, 4, 2, 2};
+	QList<int> sizes;
+	for (int p : parts)
+		sizes << w * p / 15;
+	m_panels->setSizes(sizes);
+}
+
 void MainWindow::buildMenus()
 {
-	QMenu *file = menuBar()->addMenu(QStringLiteral("ملف"));
+	QMenu *file = m_menu->addMenu(QStringLiteral("ملف"));
 	file->addAction(QStringLiteral("فتح مجلد التسجيلات"), this, []() {
 		const QString dir = Settings::get().text("record/path", Settings::defaultRecordingDir());
 		QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
@@ -268,16 +298,18 @@ void MainWindow::buildMenus()
 	file->addSeparator();
 	file->addAction(QStringLiteral("خروج"), this, &QWidget::close);
 
-	QMenu *view = menuBar()->addMenu(QStringLiteral("عرض"));
+	QMenu *view = m_menu->addMenu(QStringLiteral("عرض"));
 	view->addAction(QStringLiteral("الشاشة العريضة"), this, []() { ObsCore::get().setCanvasMode(CanvasMode::Wide); });
 	view->addAction(QStringLiteral("الشاشة الطولية"), this, []() { ObsCore::get().setCanvasMode(CanvasMode::Tall); });
 	view->addAction(QStringLiteral("الشاشتين مع بعض"), this, []() { ObsCore::get().setCanvasMode(CanvasMode::Dual); });
+	view->addSeparator();
+	view->addAction(QStringLiteral("إرجاع ترتيب الواجهة الافتراضي"), this, &MainWindow::resetLayout);
 
-	QMenu *accounts = menuBar()->addMenu(QStringLiteral("الحسابات"));
+	QMenu *accounts = m_menu->addMenu(QStringLiteral("الحسابات"));
 	accounts->addAction(QStringLiteral("ربط المنصات…"), this, [this]() { openSettings(SettingsDialog::Accounts); });
 	accounts->addAction(QStringLiteral("عنوان ووصف البث…"), this, [this]() { openSettings(SettingsDialog::Stream); });
 
-	QMenu *tools = menuBar()->addMenu(QStringLiteral("أدوات"));
+	QMenu *tools = m_menu->addMenu(QStringLiteral("أدوات"));
 	tools->addAction(QStringLiteral("الكاميرا الافتراضية"), this, [this]() {
 		OutputManager &out = OutputManager::get();
 		QString err;
@@ -288,7 +320,7 @@ void MainWindow::buildMenus()
 	});
 	tools->addAction(QStringLiteral("الاختصارات…"), this, [this]() { openSettings(SettingsDialog::Hotkeys); });
 
-	QMenu *help = menuBar()->addMenu(QStringLiteral("مساعدة"));
+	QMenu *help = m_menu->addMenu(QStringLiteral("مساعدة"));
 	help->addAction(QStringLiteral("حول live.studio"), this, [this]() {
 		QMessageBox::about(this, "live.studio",
 				   QStringLiteral("<h3>live.studio %1</h3><p>بث مباشر على كل المنصات بنفس الوقت، بشاشة عريضة وطولية.</p>"

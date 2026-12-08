@@ -73,6 +73,7 @@ set(LS_SOURCES
   src/ui/AddSourceDialog.h
   src/ui/SettingsDialog.cpp
   src/ui/SettingsDialog.h
+  src/ui/GripSplitter.h
   src/ui/Theme.cpp
   src/ui/Theme.h
   src/ui/UiSounds.cpp
