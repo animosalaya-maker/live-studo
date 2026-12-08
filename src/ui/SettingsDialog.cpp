@@ -377,14 +377,17 @@ QWidget *SettingsDialog::pageOutput()
 			   {"Intel Quick Sync", "qsv"},
 			   {QStringLiteral("x264 (المعالج)"), "x264"}},
 			  s.text("output/encoder", "auto"));
-	m_bitrateWide = spin(500, 51000, s.integer("output/bitrate_wide", 6000), " Kbps");
-	m_bitrateTall = spin(500, 51000, s.integer("output/bitrate_tall", 4000), " Kbps");
+	m_quality = combo({{QStringLiteral("أعلى جودة (مستحسن)"), "high"},
+			   {QStringLiteral("متوازن"), "balanced"},
+			   {QStringLiteral("خفيف (جهاز ضعيف)"), "light"}},
+			  s.text("output/quality", "high"));
+	m_bitrateWide = spin(500, 51000, OutputManager::requestedBitrate(Canvas::Wide), " Kbps");
+	m_bitrateTall = spin(500, 51000, OutputManager::requestedBitrate(Canvas::Tall), " Kbps");
+	m_bitrateWide->setSingleStep(500);
+	m_bitrateTall->setSingleStep(500);
 	m_audioBitrate = spin(64, 320, s.integer("output/audio_bitrate", 160), " Kbps");
 	m_audioBitrate->setSingleStep(32);
 	m_keyint = spin(1, 10, s.integer("output/keyint", 2), QStringLiteral(" ثانية"));
-	m_x264Preset = combo({{"ultrafast", "ultrafast"}, {"superfast", "superfast"}, {"veryfast", "veryfast"}, {"faster", "faster"},
-			      {"fast", "fast"}, {"medium", "medium"}},
-			     s.text("output/x264_preset", "veryfast"));
 	m_reconnect = new QCheckBox(QStringLiteral("إعادة الاتصال تلقائياً إذا انقطع البث"));
 	m_reconnect->setChecked(s.flag("output/reconnect", true));
 	m_retries = spin(1, 100, s.integer("output/reconnect_retries", 20));
@@ -392,18 +395,56 @@ QWidget *SettingsDialog::pageOutput()
 	m_lowLatency = new QCheckBox(QStringLiteral("وضع زمن تأخير منخفض (شبكة سريعة)"));
 	m_lowLatency->setChecked(s.flag("output/low_latency", false));
 
+	form->addRow(QStringLiteral("جودة الصورة"), m_quality);
+	form->addRow(hint(QStringLiteral("«أعلى جودة» بيشغّل كرت الشاشة بأفضل إعداداته للبث المباشر. إذا الجهاز ضعيف وصار "
+					 "في تقطيع، نزّلها لـ «متوازن» أو «خفيف».")));
 	form->addRow(QStringLiteral("المرمّز"), m_encoder);
 	form->addRow(QStringLiteral("معدل البت للشاشة العريضة"), m_bitrateWide);
 	form->addRow(QStringLiteral("معدل البت للشاشة الطولية"), m_bitrateTall);
 	form->addRow(QStringLiteral("معدل بت الصوت"), m_audioBitrate);
 	form->addRow(QStringLiteral("فاصل الإطارات المفتاحية"), m_keyint);
-	form->addRow(QStringLiteral("سرعة x264"), m_x264Preset);
 	form->addRow(m_reconnect);
 	form->addRow(QStringLiteral("عدد المحاولات"), m_retries);
 	form->addRow(QStringLiteral("الانتظار بين المحاولات"), m_retryDelay);
 	form->addRow(m_lowLatency);
 	form->addRow(hint(QStringLiteral("كل المنصات يلي على نفس الشاشة بتتشارك مرمّز واحد، فالبث على 5 منصات ما بيتعب الجهاز "
 					 "أكتر من بث واحد. بس لازم سرعة الرفع تكفي مجموع معدلات البت.")));
+
+	// live estimate of the upload the enabled platforms need with these values
+	auto *upload = new QLabel();
+	upload->setWordWrap(true);
+	upload->setObjectName("uploadEstimate");
+	auto refresh = [this, upload]() {
+		int total = 0, count = 0;
+		QStringList notes;
+		for (Platform *p : PlatformRegistry::get().active()) {
+			const Canvas c = p->canvas();
+			int kbps = c == Canvas::Wide ? m_bitrateWide->value() : m_bitrateTall->value();
+			for (Platform *o : PlatformRegistry::get().active())
+				if (o->canvas() == c && o->maxVideoKbps() > 0 && o->maxVideoKbps() < kbps)
+					kbps = o->maxVideoKbps();
+			if (p->maxVideoKbps() > 0 && (c == Canvas::Wide ? m_bitrateWide : m_bitrateTall)->value() > p->maxVideoKbps())
+				notes << QStringLiteral("%1 بتقبل لحد %2").arg(p->name()).arg(p->maxVideoKbps());
+			total += kbps + m_audioBitrate->value();
+			count++;
+		}
+		if (count == 0) {
+			upload->setText(QStringLiteral("ما في منصات مفعّلة هلق."));
+			return;
+		}
+		QString text = QStringLiteral("<b>الرفع المطلوب للبث: حوالي %1 ميغابت/ثانية</b> لـ %2 منصات. "
+					      "خلّي سرعة الرفع عندك أعلى من هيك بـ 30% على الأقل.")
+				       .arg(total / 1000.0, 0, 'f', 1)
+				       .arg(count);
+		if (!notes.isEmpty())
+			text += QStringLiteral("<br>بينزل تلقائياً للمنصات المحدودة: %1. والمنصات يلي على نفس الشاشة بتاخد أقل حد بيناتهن.")
+					.arg(notes.join(QStringLiteral("، ")));
+		upload->setText(text);
+	};
+	for (QSpinBox *sb : {m_bitrateWide, m_bitrateTall, m_audioBitrate})
+		connect(sb, qOverload<int>(&QSpinBox::valueChanged), upload, refresh);
+	refresh();
+	form->addRow(upload);
 	return scrollPage(w);
 }
 
@@ -435,6 +476,12 @@ QWidget *SettingsDialog::pageRecording()
 	form->addRow(QStringLiteral("مجلد التسجيلات"), pathRow);
 	form->addRow(QStringLiteral("صيغة الملف"), m_recFormat);
 	form->addRow(QStringLiteral("سجّل أي شاشة"), m_recCanvas);
+	m_recQuality = combo({{QStringLiteral("عالية جداً (مستقلة عن البث)"), "high"},
+			      {QStringLiteral("نفس جودة البث (أخف على الجهاز)"), "stream"}},
+			     s.text("record/quality", "high"));
+	form->addRow(QStringLiteral("جودة التسجيل"), m_recQuality);
+	form->addRow(hint(QStringLiteral("«عالية جداً» بتسجّل بمرمّز خاص بمعدل بت أعلى بكتير من البث، فالفيديو المحفوظ بيطلع "
+					 "أنقى للمونتاج والرفع لاحقاً.")));
 	form->addRow(QStringLiteral("مدة الإعادة الفورية"), m_replaySeconds);
 	return scrollPage(w);
 }
@@ -563,7 +610,7 @@ void SettingsDialog::save()
 	s.setValue("output/bitrate_tall", m_bitrateTall->value());
 	s.setValue("output/audio_bitrate", m_audioBitrate->value());
 	s.setValue("output/keyint", m_keyint->value());
-	s.setValue("output/x264_preset", m_x264Preset->currentData());
+	s.setValue("output/quality", m_quality->currentData());
 	s.setValue("output/reconnect", m_reconnect->isChecked());
 	s.setValue("output/reconnect_retries", m_retries->value());
 	s.setValue("output/reconnect_delay", m_retryDelay->value());
@@ -572,6 +619,7 @@ void SettingsDialog::save()
 	s.setValue("record/path", m_recPath->text().trimmed());
 	s.setValue("record/format", m_recFormat->currentData());
 	s.setValue("record/canvas", m_recCanvas->currentData());
+	s.setValue("record/quality", m_recQuality->currentData());
 	s.setValue("record/replay_seconds", m_replaySeconds->value());
 
 	s.setValue("audio/sample_rate", m_sampleRate->currentData());

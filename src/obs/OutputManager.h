@@ -15,6 +15,12 @@ class OutputManager : public QObject {
 	Q_OBJECT
 
 public:
+	// Video bitrate the canvas encoder will use: the user's setting, lowered
+	// to the strictest limit among the enabled platforms on that canvas.
+	// limitedBy receives that platform's name when it lowered the value.
+	static int effectiveBitrate(Canvas c, QString *limitedBy = nullptr);
+	static int requestedBitrate(Canvas c);
+
 	enum class DestState { Idle, Preparing, Connecting, Live, Reconnecting, Failed };
 
 	struct DestStatus {
@@ -82,7 +88,7 @@ private:
 	OutputManager();
 	obs_encoder_t *videoEncoder(Canvas c);
 	obs_encoder_t *audioEncoder();
-	obs_encoder_t *createVideoEncoder(Canvas c);
+	obs_encoder_t *createVideoEncoder(Canvas c, bool forRecording = false);
 	void releaseUnusedEncoders();
 	void onPrepared(const QString &id, const StreamEndpoint &ep);
 	void onPrepareFailed(const QString &id, const QString &message);
@@ -106,6 +112,7 @@ private:
 	QTimer m_stats;
 
 	OBSEncoderAutoRelease m_videoEnc[2];
+	OBSEncoderAutoRelease m_recordEnc; // own high-quality encoder, when record/quality = "high"
 	OBSEncoderAutoRelease m_audioEnc;
 	OBSOutputAutoRelease m_record;
 	OBSOutputAutoRelease m_replay;

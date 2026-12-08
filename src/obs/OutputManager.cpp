@@ -4,6 +4,7 @@
 #include "platforms/PlatformRegistry.h"
 
 #include <QDateTime>
+#include <algorithm>
 #include <cstring>
 #include <QDir>
 #include <QFileInfo>
@@ -60,41 +61,102 @@ static QStringList encoderCandidates()
 	return {"obs_nvenc_h264_tex", "jim_nvenc", "h264_texture_amf", "obs_qsv11_v2", "obs_x264"};
 }
 
-obs_encoder_t *OutputManager::createVideoEncoder(Canvas c)
+int OutputManager::requestedBitrate(Canvas c)
+{
+	Settings &s = Settings::get();
+	return c == Canvas::Wide ? s.integer("output/bitrate_wide", 8000) : s.integer("output/bitrate_tall", 6000);
+}
+
+int OutputManager::effectiveBitrate(Canvas c, QString *limitedBy)
+{
+	int kbps = requestedBitrate(c);
+	for (Platform *p : PlatformRegistry::get().active()) {
+		const int cap = p->maxVideoKbps();
+		if (p->canvas() == c && cap > 0 && cap < kbps) {
+			kbps = cap;
+			if (limitedBy)
+				*limitedBy = p->name();
+		}
+	}
+	return kbps;
+}
+
+// "high" / "balanced" / "light": how much encoder effort goes into each frame.
+// Every hardware encoder gets its vendor's quality settings for live streaming.
+static void applyQuality(obs_data_t *settings, const QString &id, const QString &q)
+{
+	const bool high = q == "high", light = q == "light";
+	if (id == "obs_x264") {
+		// the CPU may be encoding two canvases at once: stay at x264's live-streaming sweet spot
+		obs_data_set_string(settings, "preset", light ? "superfast" : "veryfast");
+	} else if (id.contains("nvenc")) {
+		obs_data_set_string(settings, "preset2", high ? "p6" : light ? "p3" : "p5");
+		obs_data_set_string(settings, "tune", "hq");
+		obs_data_set_string(settings, "multipass", light ? "disabled" : "qres");
+		obs_data_set_bool(settings, "psycho_aq", !light);
+		obs_data_set_bool(settings, "lookahead", false); // spikes bitrate under CBR
+		obs_data_set_int(settings, "bf", 2);
+	} else if (id.contains("amf")) {
+		obs_data_set_string(settings, "preset", high ? "quality" : light ? "speed" : "balanced");
+		obs_data_set_int(settings, "bf", light ? 0 : 2);
+	} else if (id.startsWith("obs_qsv")) {
+		obs_data_set_string(settings, "target_usage", high ? "TU2" : light ? "TU7" : "TU4");
+	}
+}
+
+static bool hardwareEncoderAvailable()
+{
+	for (const QString &id : encoderCandidates())
+		if (id != "obs_x264" && encoderAvailable(id.toUtf8().constData()))
+			return true;
+	return false;
+}
+
+obs_encoder_t *OutputManager::createVideoEncoder(Canvas c, bool forRecording)
 {
 	video_t *video = c == Canvas::Wide ? obs_get_video() : ObsCore::get().tallVideo();
 	if (!video)
 		return nullptr;
 
 	Settings &s = Settings::get();
-	const int bitrate = c == Canvas::Wide ? s.integer("output/bitrate_wide", 6000) : s.integer("output/bitrate_tall", 4000);
+	QString limitedBy;
+	// a recording has no platform limits: it gets a much higher, variable bitrate
+	const int bitrate = forRecording ? std::max(20000, requestedBitrate(c) * 3) : effectiveBitrate(c, &limitedBy);
+	const QString quality = s.text("output/quality", "high");
 	const int keyint = s.integer("output/keyint", 2);
-	const QString name = c == Canvas::Wide ? "ls-video-wide" : "ls-video-tall";
+	const QString name = forRecording ? "ls-video-record" : c == Canvas::Wide ? "ls-video-wide" : "ls-video-tall";
 
 	for (const QString &id : encoderCandidates()) {
 		const QByteArray idUtf8 = id.toUtf8();
 		if (!encoderAvailable(idUtf8.constData()))
 			continue;
 		OBSDataAutoRelease settings = obs_data_create();
-		obs_data_set_string(settings, "rate_control", "CBR");
+		if (forRecording && id == "obs_x264") {
+			obs_data_set_string(settings, "rate_control", "CRF");
+			obs_data_set_int(settings, "crf", 16);
+		} else if (forRecording) {
+			obs_data_set_string(settings, "rate_control", "VBR");
+			obs_data_set_int(settings, "max_bitrate", bitrate * 3 / 2);
+		} else {
+			obs_data_set_string(settings, "rate_control", "CBR");
+		}
 		obs_data_set_int(settings, "bitrate", bitrate);
 		obs_data_set_int(settings, "keyint_sec", keyint);
 		obs_data_set_string(settings, "profile", "high");
-		if (id == "obs_x264") {
-			obs_data_set_string(settings, "preset", s.text("output/x264_preset", "veryfast").toUtf8().constData());
-		} else if (id.contains("nvenc")) {
-			obs_data_set_string(settings, "preset2", "p5");
-			obs_data_set_string(settings, "tune", "hq");
-			obs_data_set_int(settings, "bf", 2);
-		} else if (id.startsWith("obs_qsv")) {
-			obs_data_set_string(settings, "target_usage", "balanced");
-		}
+		applyQuality(settings, id, quality);
 		obs_encoder_t *enc = obs_video_encoder_create(idUtf8.constData(), name.toUtf8().constData(), settings, nullptr);
 		if (!enc)
 			continue;
 		obs_encoder_set_video(enc, video);
-		blog(LOG_INFO, "[live.studio] video encoder for %s canvas: %s @ %d kbps", c == Canvas::Wide ? "wide" : "tall",
-		     idUtf8.constData(), bitrate);
+		blog(LOG_INFO, "[live.studio] video encoder for %s canvas: %s @ %d kbps, quality %s%s%s",
+		     c == Canvas::Wide ? "wide" : "tall", idUtf8.constData(), bitrate, quality.toUtf8().constData(),
+		     limitedBy.isEmpty() ? "" : ", capped for ", limitedBy.toUtf8().constData());
+		if (!forRecording && !limitedBy.isEmpty())
+			emit message(QStringLiteral("معدل البت للشاشة %1 صار %2 Kbps لأن %3 ما بتقبل أعلى من هيك.")
+					     .arg(c == Canvas::Wide ? QStringLiteral("العريضة") : QStringLiteral("الطولية"))
+					     .arg(bitrate)
+					     .arg(limitedBy),
+				     false);
 		return enc;
 	}
 	return nullptr;
@@ -126,6 +188,7 @@ void OutputManager::releaseUnusedEncoders()
 		return;
 	m_videoEnc[0] = nullptr;
 	m_videoEnc[1] = nullptr;
+	m_recordEnc = nullptr;
 	m_audioEnc = nullptr;
 	ObsCore::get().releaseTallVideo();
 }
@@ -507,7 +570,15 @@ bool OutputManager::startRecording(QString &error)
 	if (recording())
 		return true;
 	const Canvas c = recordCanvas();
-	obs_encoder_t *venc = videoEncoder(c);
+	obs_encoder_t *venc = nullptr;
+	// a second high-quality encode is only worth it on a hardware encoder;
+	// on the CPU it would steal the time the live stream needs
+	if (Settings::get().text("record/quality", "high") == "high" && hardwareEncoderAvailable()) {
+		m_recordEnc = createVideoEncoder(c, true);
+		venc = m_recordEnc;
+	} else {
+		venc = videoEncoder(c);
+	}
 	obs_encoder_t *aenc = audioEncoder();
 	if (!venc || !aenc) {
 		error = QStringLiteral("ما قدرنا نجهّز المرمّز.");

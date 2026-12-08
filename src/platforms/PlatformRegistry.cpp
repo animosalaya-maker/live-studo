@@ -22,7 +22,7 @@ PlatformRegistry::PlatformRegistry()
 		 QStringLiteral("لحسابات تيك توك يلي عندها صلاحية البث بمفتاح.\n"
 				"خود عنوان الخادم ومفتاح البث من تيك توك والصقهن هون مرة وحدة.\n"
 				"تسجيل الدخول بحساب تيك توك بيتفعّل بعد ما توافق تيك توك على الشراكة."),
-		 Canvas::Tall}));
+		 Canvas::Tall, 6000}));
 	m_platforms.append(new KeyPlatform(
 		{"kick", QStringLiteral("كيك"), "K", QColor("#53fc18"),
 		 QStringLiteral("rtmps://fa723fc1b171.global-contribute.live-video.net:443/app/"),
@@ -30,13 +30,13 @@ PlatformRegistry::PlatformRegistry()
 				"٢. من الإعدادات افتح صفحة: Stream URL & Key\n"
 				"٣. انسخ مفتاح البث Stream Key والصقه هون.\n"
 				"عنوان الخادم محطوط تلقائياً، ما بدك تعمل شي تاني."),
-		 Canvas::Wide}));
+		 Canvas::Wide, 8000}));
 	m_platforms.append(new KeyPlatform(
 		{"instagram", QStringLiteral("إنستغرام"), "IG", QColor("#e1306c"), QString(),
 		 QStringLiteral("١. افتح إنستغرام على الكمبيوتر واضغط إنشاء ثم لايف\n"
 				"٢. انسخ عنوان البث ومفتاح البث والصقهن هون.\n"
 				"انتبه: إنستغرام بيعطي مفتاح جديد لكل بث."),
-		 Canvas::Tall}));
+		 Canvas::Tall, 4000}));
 	m_platforms.append(new KeyPlatform({"custom", QStringLiteral("خادم RTMP مخصص"), "RTMP", QColor("#f6c24a"),
 					   QString(), QStringLiteral("أي خادم بيقبل RTMP أو RTMPS."), Canvas::Wide}));
 }

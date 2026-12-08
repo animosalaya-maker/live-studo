@@ -15,6 +15,7 @@ public:
 	QString badge() const override { return "TW"; }
 	QColor color() const override { return QColor("#9b5cff"); }
 	LinkMethod method() const override { return LinkMethod::Login; }
+	int maxVideoKbps() const override { return 6000; }
 
 	bool configured() const override;
 	bool isLinked() const override;

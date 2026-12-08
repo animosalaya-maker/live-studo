@@ -16,6 +16,7 @@ public:
 		QString defaultServer; // empty = the user must type it
 		QString help;          // where to find the key
 		Canvas canvas = Canvas::Wide;
+		int maxKbps = 0; // 0 = no limit
 	};
 
 	KeyPlatform(const Info &info, QObject *parent = nullptr);
@@ -26,6 +27,7 @@ public:
 	QColor color() const override { return m_info.color; }
 	LinkMethod method() const override { return LinkMethod::StreamKey; }
 	Canvas defaultCanvas() const override { return m_info.canvas; }
+	int maxVideoKbps() const override { return m_info.maxKbps; }
 
 	bool isLinked() const override;
 	QString accountName() const override;

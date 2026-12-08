@@ -57,6 +57,9 @@ public:
 	virtual void finishStream() {}
 
 	virtual Canvas defaultCanvas() const { return Canvas::Wide; }
+	// Highest video bitrate (kbps) the platform takes reliably; 0 = no limit.
+	// Platforms sharing a canvas share one encoder, so the lowest limit wins.
+	virtual int maxVideoKbps() const { return 0; }
 
 	// Per-destination choices, stored in Settings.
 	bool enabled() const;

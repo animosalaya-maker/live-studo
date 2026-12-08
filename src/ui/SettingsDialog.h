@@ -59,12 +59,12 @@ private:
 	QPlainTextEdit *m_description;
 	QComboBox *m_privacy;
 	// output
-	QComboBox *m_encoder, *m_x264Preset;
+	QComboBox *m_encoder, *m_quality;
 	QSpinBox *m_bitrateWide, *m_bitrateTall, *m_audioBitrate, *m_keyint, *m_retries, *m_retryDelay;
 	QCheckBox *m_reconnect, *m_lowLatency;
 	// recording
 	QLineEdit *m_recPath;
-	QComboBox *m_recFormat, *m_recCanvas;
+	QComboBox *m_recFormat, *m_recCanvas, *m_recQuality;
 	QSpinBox *m_replaySeconds;
 	// audio
 	QComboBox *m_sampleRate, *m_channels;
