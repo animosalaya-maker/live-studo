@@ -50,6 +50,8 @@ private:
 	QComboBox *m_language;
 	QComboBox *m_font;
 	QString m_originalFont;
+	QComboBox *m_theme;
+	QString m_originalTheme;
 	bool m_saved = false;
 	QCheckBox *m_confirmStart, *m_confirmStop, *m_recordWithStream;
 	// stream

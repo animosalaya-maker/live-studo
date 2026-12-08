@@ -63,26 +63,29 @@ void LevelMeter::paintEvent(QPaintEvent *)
 	QPainter p(this);
 	const int h = height();
 	const int barW = (width() - 2) / 2;
-	p.fillRect(rect(), QColor("#0a0905"));
+	const Theme::Palette &t = Theme::current();
+	p.fillRect(rect(), t.raised);
 	for (int ch = 0; ch < 2; ch++) {
 		const int x = ch * (barW + 2);
 		const QRect bar(x, 0, barW, h);
-		p.fillRect(bar, QColor("#1b170f"));
+		p.fillRect(bar, t.input);
 		const int filled = int(dbToPos(m_shown[ch]) * h);
 		QLinearGradient g(0, h, 0, 0);
-		const QColor ok = m_muted ? QColor("#5f5747") : QColor("#3ecf6e");
-		const QColor warn = m_muted ? QColor("#6f6757") : Theme::gold;
-		const QColor hot = m_muted ? QColor("#7f7767") : Theme::live;
+		const QColor ok = m_muted ? t.disabled : Theme::ok;
+		const QColor warn = m_muted ? t.disabled : QColor("#f6c24a");
+		const QColor hot = m_muted ? t.muted : Theme::live;
 		g.setColorAt(0.0, ok);
 		g.setColorAt(dbToPos(-20.0f), ok);
 		g.setColorAt(dbToPos(-9.0f), warn);
 		g.setColorAt(1.0, hot);
 		p.fillRect(QRect(x, h - filled, barW, filled), g);
 		const int holdY = h - int(dbToPos(m_hold[ch]) * h);
-		p.fillRect(QRect(x, std::max(0, holdY - 1), barW, 2), m_hold[ch] > -9.0f ? Theme::live : Theme::text);
+		p.fillRect(QRect(x, std::max(0, holdY - 1), barW, 2), m_hold[ch] > -9.0f ? Theme::live : t.text);
 	}
 	// scale ticks every 10 dB
-	p.setPen(QColor(255, 255, 255, 30));
+	QColor tick = t.text;
+	tick.setAlpha(30);
+	p.setPen(tick);
 	for (int db = -10; db > int(kMinDb); db -= 10) {
 		const int y = h - int(dbToPos(float(db)) * h);
 		p.drawLine(0, y, width(), y);
@@ -188,7 +191,7 @@ void MixerStrip::updateMute()
 	const bool muted = obs_source_muted(m_source);
 	const QSignalBlocker b(m_mute);
 	m_mute->setChecked(muted);
-	m_mute->setIcon(Theme::icon(muted ? "speaker-off" : "speaker"));
+	Theme::setButtonIcon(m_mute, muted ? "speaker-off" : "speaker");
 	m_mute->setToolTip(muted ? QStringLiteral("رجّع الصوت") : QStringLiteral("كتم"));
 	m_meter->setMuted(muted);
 }

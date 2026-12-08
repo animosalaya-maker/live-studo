@@ -1,5 +1,7 @@
 #include "PreviewWidget.h"
 
+#include "Theme.h"
+
 #include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPlatformSurfaceEvent>
@@ -30,6 +32,10 @@ void PreviewWidget::init()
 	setAttribute(Qt::WA_StaticContents);
 	setAttribute(Qt::WA_NoSystemBackground);
 	setAttribute(Qt::WA_OpaquePaintEvent);
+	connect(Theme::notifier(), &Theme::Notifier::changed, this, [this]() {
+		if (m_display)
+			obs_display_set_background_color(m_display, displayColor());
+	});
 	setAttribute(Qt::WA_DontCreateNativeAncestors);
 	setAttribute(Qt::WA_NativeWindow);
 	setMouseTracking(true);
@@ -39,6 +45,13 @@ void PreviewWidget::init()
 PreviewWidget::~PreviewWidget()
 {
 	destroyDisplay();
+}
+
+// the area around the picture takes the theme's card colour (libobs wants 0xAABBGGRR)
+uint32_t PreviewWidget::displayColor()
+{
+	const QColor c = Theme::current().card;
+	return 0xFF000000u | (uint32_t(c.blue()) << 16) | (uint32_t(c.green()) << 8) | uint32_t(c.red());
 }
 
 void PreviewWidget::createDisplay()
@@ -58,7 +71,7 @@ void PreviewWidget::createDisplay()
 		info.window.display = x11->display();
 	info.window.id = uint32_t(winId());
 #endif
-	m_display = obs_display_create(&info, 0xFF0D1214); // 0xAABBGGRR = #14120d, the card colour
+	m_display = obs_display_create(&info, displayColor());
 	if (m_display)
 		obs_display_add_draw_callback(m_display, draw, this);
 }

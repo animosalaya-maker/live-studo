@@ -27,6 +27,7 @@ signals:
 	void contextMenuRequested(obs_sceneitem_t *item, const QPoint &globalPos);
 
 protected:
+	static uint32_t displayColor();
 	void showEvent(QShowEvent *e) override;
 	void resizeEvent(QResizeEvent *e) override;
 	void mousePressEvent(QMouseEvent *e) override;

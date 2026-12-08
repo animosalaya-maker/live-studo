@@ -178,9 +178,14 @@ QWidget *MainWindow::buildCanvasBar()
 	auto *h = new QHBoxLayout(bar);
 	h->setContentsMargins(0, 0, 0, 0);
 
-	auto *brand = new QLabel(QStringLiteral("<span style='color:#f6c24a;font-weight:bold'>live</span>"
-						"<span>.studio</span>"));
+	auto *brand = new QLabel();
 	brand->setObjectName("brand");
+	auto paintBrand = [brand]() {
+		brand->setText(QStringLiteral("<span style='color:%1;font-weight:bold'>live</span><span>.studio</span>")
+				       .arg(Theme::current().accentText.name()));
+	};
+	paintBrand();
+	connect(Theme::notifier(), &Theme::Notifier::changed, brand, paintBrand);
 	brand->setLayoutDirection(Qt::LeftToRight);
 	h->addWidget(brand);
 	h->addStretch();
@@ -353,19 +358,19 @@ void MainWindow::updateStatus()
 	double kbps = 0;
 	int dropped = 0, total = 0;
 	for (const OutputManager::DestStatus &d : out.destinations()) {
-		QString color = "#9a8f76", state = QStringLiteral("جاهز");
+		QString color = Theme::current().muted.name(), state = QStringLiteral("جاهز");
 		switch (d.state) {
 		case OutputManager::DestState::Preparing:
 		case OutputManager::DestState::Connecting:
-			color = Theme::gold.name();
+			color = Theme::current().accent.name();
 			state = QStringLiteral("عم يتصل");
 			break;
 		case OutputManager::DestState::Live:
-			color = "#3ecf6e";
+			color = Theme::ok.name();
 			state = QStringLiteral("مباشر");
 			break;
 		case OutputManager::DestState::Reconnecting:
-			color = "#ff9f43";
+			color = Theme::warn.name();
 			state = QStringLiteral("إعادة اتصال");
 			break;
 		case OutputManager::DestState::Failed:
@@ -375,8 +380,8 @@ void MainWindow::updateStatus()
 		default:
 			break;
 		}
-		chips << QStringLiteral("<span style='color:%1'>●</span> %2 <span style='color:#5f5747'>(%3 · %4)</span>")
-				 .arg(color, d.name, d.canvas == Canvas::Tall ? "9:16" : "16:9", state);
+		chips << QStringLiteral("<span style='color:%1'>●</span> %2 <span style='color:%5'>(%3 · %4)</span>")
+				 .arg(color, d.name, d.canvas == Canvas::Tall ? "9:16" : "16:9", state, Theme::current().disabled.name());
 		kbps += d.kbps;
 		dropped += d.droppedFrames;
 		total += d.totalFrames;

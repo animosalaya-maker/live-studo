@@ -8,6 +8,8 @@
 #include "platforms/KeyPlatform.h"
 #include "platforms/PlatformRegistry.h"
 
+#include <QPainter>
+#include <QPixmap>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -141,11 +143,11 @@ void SettingsDialog::addPage(const QString &name, QWidget *page)
 	v->setContentsMargins(22, 18, 22, 12);
 	v->setSpacing(14);
 	auto *title = new QLabel(name);
-	title->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: bold; color: #fbf7ee;"));
+	title->setObjectName("pageTitle");
 	v->addWidget(title);
 	auto *line = new QFrame();
 	line->setFixedHeight(1);
-	line->setStyleSheet(QStringLiteral("background: #2a2418;"));
+	line->setObjectName("pageLine");
 	v->addWidget(line);
 	v->addWidget(page, 1);
 	m_pages->addWidget(wrap);
@@ -165,6 +167,29 @@ QWidget *SettingsDialog::pageGeneral()
 	auto *form = new QFormLayout(w);
 	m_language = combo({{QStringLiteral("العربية"), "ar-SA"}, {"English", "en-US"}}, s.text("app/language", "ar-SA"));
 	form->addRow(QStringLiteral("لغة أسماء المصادر والفلاتر"), m_language);
+
+	// Look of the whole app, previewed live; Cancel puts the old one back.
+	m_originalTheme = Theme::current().id;
+	m_theme = new QComboBox();
+	for (const Theme::Palette &t : Theme::themes()) {
+		QPixmap swatch(28, 16);
+		swatch.fill(Qt::transparent);
+		QPainter sp(&swatch);
+		sp.setRenderHint(QPainter::Antialiasing);
+		sp.setPen(QPen(t.cardBorder, 1));
+		sp.setBrush(t.card);
+		sp.drawRoundedRect(QRectF(0.5, 0.5, 27, 15), 5, 5);
+		sp.setPen(Qt::NoPen);
+		sp.setBrush(t.accent);
+		sp.drawEllipse(QRectF(16, 4, 8, 8));
+		sp.end();
+		m_theme->addItem(QIcon(swatch), t.name, t.id);
+	}
+	m_theme->setIconSize(QSize(28, 16));
+	m_theme->setCurrentIndex(std::max(0, m_theme->findData(m_originalTheme)));
+	connect(m_theme, qOverload<int>(&QComboBox::activated), this,
+		[this]() { Theme::setTheme(m_theme->currentData().toString()); });
+	form->addRow(QStringLiteral("التصميم"), m_theme);
 
 	// Interface font, previewed live; Cancel puts the old one back.
 	m_originalFont = s.text("app/font", Theme::defaultFont());
@@ -514,6 +539,8 @@ SettingsDialog::~SettingsDialog()
 {
 	if (!m_saved && m_font->currentData().toString() != m_originalFont)
 		Theme::applyFont(m_originalFont);
+	if (!m_saved && m_theme->currentData().toString() != m_originalTheme)
+		Theme::setTheme(m_originalTheme);
 }
 
 void SettingsDialog::save()
@@ -521,6 +548,7 @@ void SettingsDialog::save()
 	Settings &s = Settings::get();
 	m_saved = true;
 	s.setValue("app/font", m_font->currentData());
+	s.setValue("app/theme", m_theme->currentData());
 	s.setValue("app/language", m_language->currentData());
 	s.setValue("app/confirm_start", m_confirmStart->isChecked());
 	s.setValue("app/confirm_stop", m_confirmStop->isChecked());

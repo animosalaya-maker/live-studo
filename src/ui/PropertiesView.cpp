@@ -1,5 +1,7 @@
 #include "PropertiesView.h"
 
+#include "Theme.h"
+
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
@@ -401,8 +403,8 @@ static long long toObsColor(const QColor &c)
 static void paintSwatch(QPushButton *btn, const QColor &c)
 {
 	btn->setText(c.name(QColor::HexArgb).toUpper());
-	btn->setStyleSheet(QStringLiteral("QPushButton{background:%1;color:%2;border:1px solid #3a3122;}")
-				   .arg(c.name(QColor::HexRgb), c.lightness() > 128 ? "#000" : "#fff"));
+	btn->setStyleSheet(QStringLiteral("QPushButton{background:%1;color:%2;border:1px solid %3;}")
+				   .arg(c.name(QColor::HexRgb), c.lightness() > 128 ? "#000" : "#fff", Theme::current().line.name()));
 }
 
 QWidget *PropertiesView::makeColor(obs_property_t *p, bool alpha)
