@@ -91,6 +91,12 @@ int main(int argc, char *argv[])
 	QApplication::setWindowIcon(QIcon(":/icons/app.png"));
 
 	const QStringList args = app.arguments().mid(1);
+#ifdef _WIN32
+	// libobs finds its plugins and data relative to the working directory
+	// (../../obs-plugins/64bit, ../../data), so always run from the exe folder,
+	// also when started from a shortcut or another folder.
+	QDir::setCurrent(QApplication::applicationDirPath());
+#endif
 	if (forwardToRunningInstance(args))
 		return 0;
 

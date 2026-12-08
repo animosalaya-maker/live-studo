@@ -39,7 +39,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: C:\obs
-          key: libobs-${{ env.OBS_VERSION }}-win-x64-v1
+          key: libobs-${{ env.OBS_VERSION }}-win-x64-v2
 
       - name: Build libobs ${{ env.OBS_VERSION }}
         if: steps.obs-cache.outputs.cache-hit != 'true'
@@ -52,10 +52,11 @@ jobs:
             -DENABLE_VST=OFF -DENABLE_BROWSER=ON -DENABLE_BROWSER_PANELS=OFF -DENABLE_WEBSOCKET=OFF `
             -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_HEVC=ON -DENABLE_VIRTUALCAM=ON
           cmake --build --preset windows-x64 --config RelWithDebInfo --parallel
+          # runtime (obs.dll, plugins, data) ...
           cmake --install build_x64 --config RelWithDebInfo --prefix C:\obs
-          # the dependency folder (FFmpeg, x264, ...) is needed to configure live.studio
-          $deps = Get-ChildItem C:\obs-src\.deps -Directory | Where-Object { $_.Name -like 'obs-deps-20*' } | Select-Object -First 1
-          Copy-Item $deps.FullName C:\obs\deps -Recurse
+          # ... and headers + import libraries + CMake package (excluded from the default install)
+          cmake --install build_x64 --config RelWithDebInfo --prefix C:\obs --component Development
+          Get-ChildItem C:\obs\cmake
 
       - name: Install Qt ${{ env.QT_VERSION }}
         uses: jurplel/install-qt-action@v4
@@ -74,7 +75,7 @@ jobs:
           LS_FACEBOOK_CLIENT_TOKEN: ${{ secrets.LS_FACEBOOK_CLIENT_TOKEN }}
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
-            "-DCMAKE_PREFIX_PATH=C:/obs;C:/obs/deps;$env:QT_ROOT_DIR" `
+            "-DCMAKE_PREFIX_PATH=C:/obs/cmake;C:/obs;$env:QT_ROOT_DIR" `
             "-DLS_GOOGLE_CLIENT_ID=$env:LS_GOOGLE_CLIENT_ID" `
             "-DLS_GOOGLE_CLIENT_SECRET=$env:LS_GOOGLE_CLIENT_SECRET" `
             "-DLS_TWITCH_CLIENT_ID=$env:LS_TWITCH_CLIENT_ID" `
@@ -103,7 +104,9 @@ jobs:
         shell: pwsh
         run: |
           $ver = (Select-String -Path CMakeLists.txt -Pattern 'project\(live-studio VERSION ([0-9.]+)').Matches[0].Groups[1].Value
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DSourceDir=$pwd\dist\package" "/DAppVersion=$ver" installer\live-studio.iss
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DSourceDir=$pwd\dist\package" "/DAppVersion=$ver" installer\live-studio.iss
 
       - uses: actions/upload-artifact@v4
         with:

@@ -154,7 +154,7 @@ static void drawIcon(QPainter &p, const QString &name, const QColor &c)
 	} else if (name == "gear") {
 		p.drawEllipse(QPointF(12, 12), 3, 3);
 		for (int i = 0; i < 8; i++) {
-			const double a = i * M_PI / 4;
+			const double a = i * 3.14159265358979 / 4;
 			p.drawLine(QPointF(12 + 5.5 * std::cos(a), 12 + 5.5 * std::sin(a)),
 				   QPointF(12 + 8 * std::cos(a), 12 + 8 * std::sin(a)));
 		}
