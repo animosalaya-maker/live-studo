@@ -19,19 +19,23 @@ PlatformRegistry::PlatformRegistry()
 
 	m_platforms.append(new KeyPlatform(
 		{"tiktok", QStringLiteral("تيك توك"), "TT", QColor("#25f4ee"), QString(),
-		 QStringLiteral("لحسابات تيك توك يلي عندها صلاحية البث بمفتاح: خود عنوان الخادم ومفتاح البث من تيك توك "
-				"والصقهن هون مرة وحدة. (تسجيل الدخول بتيك توك بيتفعّل بعد موافقة تيك توك على الشراكة.)"),
+		 QStringLiteral("لحسابات تيك توك يلي عندها صلاحية البث بمفتاح.\n"
+				"خود عنوان الخادم ومفتاح البث من تيك توك والصقهن هون مرة وحدة.\n"
+				"تسجيل الدخول بحساب تيك توك بيتفعّل بعد ما توافق تيك توك على الشراكة."),
 		 Canvas::Tall}));
 	m_platforms.append(new KeyPlatform(
 		{"kick", QStringLiteral("كيك"), "K", QColor("#53fc18"),
 		 QStringLiteral("rtmps://fa723fc1b171.global-contribute.live-video.net:443/app/"),
-		 QStringLiteral("من موقع كيك: Creator Dashboard ← Settings ← Stream URL & Key، انسخ «Stream Key» والصقه هون. "
-				"عنوان الخادم محطوط تلقائياً."),
+		 QStringLiteral("١. افتح موقع كيك وادخل على لوحة التحكم: Creator Dashboard\n"
+				"٢. من الإعدادات افتح صفحة: Stream URL & Key\n"
+				"٣. انسخ مفتاح البث Stream Key والصقه هون.\n"
+				"عنوان الخادم محطوط تلقائياً، ما بدك تعمل شي تاني."),
 		 Canvas::Wide}));
 	m_platforms.append(new KeyPlatform(
 		{"instagram", QStringLiteral("إنستغرام"), "IG", QColor("#e1306c"), QString(),
-		 QStringLiteral("من إنستغرام على الكمبيوتر: + إنشاء ← لايف ← انسخ عنوان البث ومفتاح البث. "
-				"إنستغرام بيعطي مفتاح جديد لكل بث."),
+		 QStringLiteral("١. افتح إنستغرام على الكمبيوتر واضغط إنشاء ثم لايف\n"
+				"٢. انسخ عنوان البث ومفتاح البث والصقهن هون.\n"
+				"انتبه: إنستغرام بيعطي مفتاح جديد لكل بث."),
 		 Canvas::Tall}));
 	m_platforms.append(new KeyPlatform({"custom", QStringLiteral("خادم RTMP مخصص"), "RTMP", QColor("#f6c24a"),
 					   QString(), QStringLiteral("أي خادم بيقبل RTMP أو RTMPS."), Canvas::Wide}));

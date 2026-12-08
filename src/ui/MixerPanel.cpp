@@ -323,6 +323,11 @@ MixerPanel::MixerPanel(QWidget *parent) : QFrame(parent)
 	m_strips = new QHBoxLayout(content);
 	m_strips->setContentsMargins(0, 0, 0, 0);
 	m_strips->setSpacing(6);
+	m_empty = new QLabel(QStringLiteral("ما في أصوات بالمشهد.\nاضغط + فوق لتضيف مايك أو صوت الكمبيوتر."));
+	m_empty->setAlignment(Qt::AlignCenter);
+	m_empty->setWordWrap(true);
+	m_empty->setStyleSheet(QStringLiteral("color: #7d735d; padding: 12px;"));
+	m_strips->addWidget(m_empty, 1);
 	m_strips->addStretch();
 	scroll->setWidget(content);
 	layout->addWidget(scroll, 1);
@@ -358,4 +363,5 @@ void MixerPanel::reload()
 		m_strips->insertWidget(m_strips->count() - 1, strip);
 		m_list.append(strip);
 	}
+	m_empty->setVisible(m_list.isEmpty());
 }

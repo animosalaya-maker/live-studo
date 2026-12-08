@@ -27,7 +27,11 @@ PropertiesDialog::PropertiesDialog(obs_source_t *source, QWidget *parent) : QDia
 	}
 	m_view = PropertiesView::forSource(source);
 	split->addWidget(m_view);
+	m_view->setMinimumHeight(220);
 	split->setStretchFactor(split->count() - 1, 1);
+	split->setChildrenCollapsible(false);
+	if (split->count() == 2)
+		split->setSizes({270, 410}); // preview must not crowd out the settings
 	layout->addWidget(split, 1);
 
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults);
@@ -50,8 +54,11 @@ PropertiesDialog::PropertiesDialog(obs_source_t *source, QWidget *parent) : QDia
 		obs_source_update(m_source, s);
 		auto *fresh = PropertiesView::forSource(m_source);
 		delete m_view;
+		const QList<int> sizes = split->sizes();
 		m_view = fresh;
+		m_view->setMinimumHeight(220);
 		split->addWidget(m_view);
+		split->setSizes(sizes);
 	});
 }
 

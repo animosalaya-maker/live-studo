@@ -53,4 +53,5 @@ private:
 	QLabel *m_stats;
 	QList<QShortcut *> m_shortcuts;
 	struct os_cpu_usage_info *m_cpu = nullptr;
+	double m_cpuPercent = 0.0;
 };

@@ -419,6 +419,15 @@ static bool hasVideo(obs_source_t *src)
 	return (obs_source_get_output_flags(src) & OBS_SOURCE_VIDEO) != 0;
 }
 
+// A colour source is a flat fill: letterboxing it inside the tall canvas
+// (it defaults to the wide canvas' size) would leave black bars, so it is
+// stretched to the whole canvas instead.
+static bool isBackgroundFill(obs_source_t *src)
+{
+	const char *id = obs_source_get_unversioned_id(src);
+	return id && strcmp(id, "color_source") == 0;
+}
+
 void ObsCore::addExistingSource(obs_source_t *source)
 {
 	if (!source || m_current < 0)
@@ -426,7 +435,7 @@ void ObsCore::addExistingSource(obs_source_t *source)
 	for (Canvas c : {Canvas::Wide, Canvas::Tall}) {
 		obs_sceneitem_t *item = obs_scene_add(scene(m_current, c), source);
 		if (item && hasVideo(source))
-			fitItem(item, c);
+			fitItem(item, c, isBackgroundFill(source));
 	}
 	emit sourcesChanged();
 	emit audioSourcesChanged();
@@ -596,8 +605,18 @@ bool ObsCore::loadCollection()
 	if (!root)
 		return false;
 
+	// obs_load_sources() drops its own references once it returns, so any
+	// source nothing else holds (every scene, for one) would be destroyed
+	// before we could look it up. Keep a reference to each until the scene
+	// pairs below have taken theirs.
+	std::vector<OBSSource> loaded;
 	OBSDataArrayAutoRelease sources = obs_data_get_array(root, "sources");
-	obs_load_sources(sources, nullptr, nullptr);
+	obs_load_sources(
+		sources,
+		[](void *param, obs_source_t *source) {
+			static_cast<std::vector<OBSSource> *>(param)->emplace_back(source);
+		},
+		&loaded);
 
 	OBSDataArrayAutoRelease order = obs_data_get_array(root, "scene_order");
 	const size_t n = obs_data_array_count(order);

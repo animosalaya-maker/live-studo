@@ -13,7 +13,70 @@
 #include <QPixmap>
 #include <QToolButton>
 #include <cmath>
+#include <QProxyStyle>
 #include <QStyleFactory>
+
+namespace {
+// Fusion everywhere, minus the stock icons it puts on dialog buttons
+// (green tick, red cross, floppy disk) which clash with the gold theme.
+class StudioStyle : public QProxyStyle {
+public:
+	StudioStyle() : QProxyStyle(QStyleFactory::create("Fusion")) {}
+	int styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget,
+		      QStyleHintReturn *ret) const override
+	{
+		if (hint == SH_DialogButtonBox_ButtonsHaveIcons)
+			return 0;
+		return QProxyStyle::styleHint(hint, option, widget, ret);
+	}
+
+	// message box icons drawn in the theme's colours instead of Fusion's
+	// blue/yellow clip-art
+	QIcon standardIcon(StandardPixmap sp, const QStyleOption *option, const QWidget *widget) const override
+	{
+		QString glyph;
+		QColor color("#f6c24a");
+		switch (sp) {
+		case SP_MessageBoxQuestion:
+			glyph = "?";
+			break;
+		case SP_MessageBoxInformation:
+			glyph = "i";
+			break;
+		case SP_MessageBoxWarning:
+			glyph = "!";
+			break;
+		case SP_MessageBoxCritical:
+			glyph = "!";
+			color = QColor("#ff5a5a");
+			break;
+		default:
+			return QProxyStyle::standardIcon(sp, option, widget);
+		}
+		QIcon icon;
+		for (int size : {32, 64}) {
+			QPixmap pm(size, size);
+			pm.fill(Qt::transparent);
+			QPainter p(&pm);
+			p.setRenderHint(QPainter::Antialiasing);
+			const qreal pen = size / 16.0;
+			p.setPen(QPen(color, pen));
+			QColor fill = color;
+			fill.setAlpha(28);
+			p.setBrush(fill);
+			p.drawEllipse(QRectF(pen, pen, size - 2 * pen, size - 2 * pen));
+			QFont f = p.font();
+			f.setBold(true);
+			f.setPixelSize(int(size * 0.55));
+			p.setFont(f);
+			p.drawText(QRect(0, 0, size, size), Qt::AlignCenter, glyph);
+			p.end();
+			icon.addPixmap(pm);
+		}
+		return icon;
+	}
+};
+} // namespace
 
 static const char *kStyle = R"(
 * { outline: 0; }
@@ -28,6 +91,8 @@ QMenu { background: #16130c; border: 1px solid #2a2418; padding: 4px; }
 QMenu::item { padding: 6px 22px; border-radius: 4px; }
 QMenu::item:selected { background: #f6c24a; color: #0d0b07; }
 QMenu::item:disabled { color: #5f5747; }
+QMenu::indicator { width: 14px; height: 14px; }
+QMenu::indicator:checked { image: url(:/ui/check-disabled.png); }
 QMenu::separator { height: 1px; background: #2a2418; margin: 4px 6px; }
 
 QFrame#panel { background: #16130c; border: 1px solid #2a2418; border-radius: 8px; }
@@ -63,14 +128,36 @@ QListWidget::item:selected { background: #3a2f16; color: #f6c24a; }
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit, QKeySequenceEdit {
   background: #0f0d08; border: 1px solid #3a3122; border-radius: 6px; padding: 5px 8px; selection-background-color: #f6c24a; selection-color: #0d0b07; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus { border-color: #f6c24a; }
-QComboBox::drop-down { border: 0; width: 22px; }
+QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 24px; border: 0; }
+QComboBox::down-arrow { image: url(:/ui/chevron-down.png); width: 12px; height: 12px; }
+QComboBox::down-arrow:hover, QComboBox::down-arrow:on { image: url(:/ui/chevron-down-hover.png); }
+QComboBox::down-arrow:disabled { image: url(:/ui/chevron-down-disabled.png); }
+QComboBox:disabled, QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled { color: #5f5747; border-color: #2a2418; }
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { subcontrol-origin: border; width: 20px; border: 0; background: transparent; }
+QAbstractSpinBox::up-button { subcontrol-position: top right; margin-top: 3px; }
+QAbstractSpinBox::down-button { subcontrol-position: bottom right; margin-bottom: 3px; }
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover { background: #221d13; border-radius: 4px; }
+QAbstractSpinBox::up-arrow { image: url(:/ui/chevron-up.png); width: 10px; height: 10px; }
+QAbstractSpinBox::down-arrow { image: url(:/ui/chevron-down.png); width: 10px; height: 10px; }
+QAbstractSpinBox::up-arrow:hover { image: url(:/ui/chevron-up-hover.png); }
+QAbstractSpinBox::down-arrow:hover { image: url(:/ui/chevron-down-hover.png); }
+QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::up-arrow:off { image: url(:/ui/chevron-up-disabled.png); }
+QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off { image: url(:/ui/chevron-down-disabled.png); }
 QComboBox QAbstractItemView { background: #16130c; border: 1px solid #2a2418; selection-background-color: #f6c24a; selection-color: #0d0b07; }
 QCheckBox { background: transparent; spacing: 8px; }
 QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #5f5747; border-radius: 4px; background: #0f0d08; }
-QCheckBox::indicator:checked { background: #f6c24a; border-color: #f6c24a; }
-QRadioButton { background: transparent; }
+QCheckBox::indicator:hover { border-color: #f6c24a; }
+QCheckBox::indicator:checked { background: #f6c24a; border-color: #f6c24a; image: url(:/ui/check.png); }
+QCheckBox:disabled { color: #5f5747; }
+QCheckBox::indicator:disabled { background: #0d0b07; border-color: #2a2418; }
+QCheckBox::indicator:checked:disabled { background: #2a2418; border-color: #2a2418; image: url(:/ui/check-disabled.png); }
+QRadioButton { background: transparent; spacing: 8px; }
+QRadioButton::indicator { width: 14px; height: 14px; border: 1px solid #5f5747; border-radius: 8px; background: #0f0d08; }
+QRadioButton::indicator:hover { border-color: #f6c24a; }
+QRadioButton::indicator:checked { width: 8px; height: 8px; border: 4px solid #f6c24a; background: #0d0b07; }
+QRadioButton:disabled { color: #5f5747; }
 QGroupBox { border: 1px solid #2a2418; border-radius: 8px; margin-top: 14px; padding: 10px; }
-QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top right; padding: 0 8px; color: #f6c24a; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0 8px; color: #f6c24a; }
 
 QSlider::groove:horizontal { height: 4px; background: #2a2418; border-radius: 2px; }
 QSlider::sub-page:horizontal { background: #f6c24a; border-radius: 2px; }
@@ -100,7 +187,7 @@ QFrame#accountRow { background: #16130c; border: 1px solid #2a2418; border-radiu
 
 void Theme::apply(QApplication &app)
 {
-	app.setStyle(QStyleFactory::create("Fusion"));
+	app.setStyle(new StudioStyle());
 
 	QPalette p;
 	p.setColor(QPalette::Window, bg);

@@ -75,5 +75,6 @@ private:
 
 	QHBoxLayout *m_strips;
 	QList<MixerStrip *> m_list;
+	QLabel *m_empty;
 	class QTimer *m_timer;
 };

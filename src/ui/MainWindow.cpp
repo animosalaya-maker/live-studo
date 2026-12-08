@@ -118,7 +118,13 @@ MainWindow::MainWindow()
 
 	m_cpu = os_cpu_usage_info_start();
 	auto *timer = new QTimer(this);
-	connect(timer, &QTimer::timeout, this, &MainWindow::updateStatus);
+	connect(timer, &QTimer::timeout, this, [this]() {
+		// sample CPU on this fixed 1 s tick only: the status line is also
+		// refreshed by output events, and querying between ticks measures an
+		// almost-empty interval and reads 0%
+		m_cpuPercent = m_cpu ? os_cpu_usage_info_query(m_cpu) : 0.0;
+		updateStatus();
+	});
 	timer->start(1000);
 
 	// keep the scene collection safe even if the PC crashes
@@ -131,7 +137,14 @@ MainWindow::MainWindow()
 
 	Settings &s = Settings::get();
 	restoreGeometry(s.value("window/geometry").toByteArray());
-	m_vsplit->restoreState(s.value("window/vsplit").toByteArray());
+	if (!m_vsplit->restoreState(s.value("window/vsplit").toByteArray())) {
+		// first run: the panels' size hints would otherwise take half the
+		// window; give the preview the larger share like other studio apps
+		QTimer::singleShot(0, this, [this]() {
+			const int h = m_vsplit->height();
+			m_vsplit->setSizes({h * 63 / 100, h - h * 63 / 100});
+		});
+	}
 	m_panels->restoreState(s.value("window/panels").toByteArray());
 	updateStatus();
 
@@ -340,10 +353,13 @@ void MainWindow::updateStatus()
 	QStringList stats;
 	if (live) {
 		stats << QStringLiteral("%1 kb/s").arg(int(kbps));
-		if (total > 0)
-			stats << QStringLiteral("إطارات ضايعة %1 (%2%)").arg(dropped).arg(100.0 * dropped / total, 0, 'f', 1);
+		// no brackets: mixed Arabic/number runs inside parentheses get
+		// reordered by the bidi algorithm and read wrong
+		stats << QStringLiteral("إطارات ضايعة: %1").arg(dropped);
+		if (dropped > 0 && total > 0)
+			stats << QStringLiteral("نسبة الضياع %1%").arg(100.0 * dropped / total, 0, 'f', 1);
 	}
-	stats << QStringLiteral("CPU %1%").arg(m_cpu ? os_cpu_usage_info_query(m_cpu) : 0.0, 0, 'f', 1);
+	stats << QStringLiteral("CPU %1%").arg(m_cpuPercent, 0, 'f', 1);
 	stats << QStringLiteral("%1 FPS").arg(obs_get_active_fps(), 0, 'f', 0);
 	m_stats->setText(stats.join("  ·  "));
 }

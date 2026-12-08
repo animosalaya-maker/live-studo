@@ -1,6 +1,22 @@
 <RCC>
   <qresource prefix="/">
     <file>icons/app.png</file>
+    <file>ui/check-disabled.png</file>
+    <file>ui/check-disabled@2x.png</file>
+    <file>ui/check.png</file>
+    <file>ui/check@2x.png</file>
+    <file>ui/chevron-down-disabled.png</file>
+    <file>ui/chevron-down-disabled@2x.png</file>
+    <file>ui/chevron-down-hover.png</file>
+    <file>ui/chevron-down-hover@2x.png</file>
+    <file>ui/chevron-down.png</file>
+    <file>ui/chevron-down@2x.png</file>
+    <file>ui/chevron-up-disabled.png</file>
+    <file>ui/chevron-up-disabled@2x.png</file>
+    <file>ui/chevron-up-hover.png</file>
+    <file>ui/chevron-up-hover@2x.png</file>
+    <file>ui/chevron-up.png</file>
+    <file>ui/chevron-up@2x.png</file>
     <file>fonts/Almarai-Bold.ttf</file>
     <file>fonts/Almarai-Regular.ttf</file>
     <file>fonts/Cairo-Variable.ttf</file>

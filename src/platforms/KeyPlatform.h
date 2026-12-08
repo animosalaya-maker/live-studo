@@ -35,6 +35,7 @@ public:
 
 	QString server() const;
 	QString help() const { return m_info.help; }
+	bool needsServer() const { return m_info.defaultServer.isEmpty(); }
 	void setCredentials(const QString &server, const QString &key);
 
 private:

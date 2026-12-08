@@ -222,13 +222,20 @@ QWidget *SettingsDialog::accountRow(Platform *p)
 		} else {
 			if (p->method() == LinkMethod::Login)
 				status->setText(p->configured() ? QStringLiteral("سجّل دخول بحسابك، وبعدها البث بيشتغل لحاله بدون مفاتيح.")
-								: QStringLiteral("هالنسخة ما فيها مفاتيح تطبيق %1 (شوف README).").arg(p->name()));
+								: QStringLiteral("تسجيل الدخول بـ %1 لسا مش مفعّل بهالنسخة.").arg(p->name()));
 			else
-				status->setText(QStringLiteral("بتحط عنوان الخادم ومفتاح البث مرة وحدة."));
+				status->setText(static_cast<KeyPlatform *>(p)->needsServer()
+							? QStringLiteral("بتحط عنوان الخادم ومفتاح البث مرة وحدة.")
+							: QStringLiteral("بتحط مفتاح البث مرة وحدة بس."));
 			link->setText(p->method() == LinkMethod::Login ? QStringLiteral("تسجيل الدخول بـ %1").arg(p->name())
 								       : QStringLiteral("إضافة المفتاح"));
 			link->setObjectName("primary");
 		}
+		// a build without this platform's app keys can't log in: don't offer a button that only errors
+		const bool usable = linked || p->method() != LinkMethod::Login || p->configured();
+		link->setEnabled(usable);
+		if (!usable)
+			link->setObjectName("");
 		link->style()->unpolish(link);
 		link->style()->polish(link);
 		enabled->setEnabled(linked);
@@ -385,7 +392,7 @@ QWidget *SettingsDialog::pageAudio()
 	m_channels = combo({{QStringLiteral("ستيريو"), "stereo"}, {QStringLiteral("مونو"), "mono"}}, s.text("audio/channels", "stereo"));
 	form->addRow(QStringLiteral("معدل العيّنة"), m_sampleRate);
 	form->addRow(QStringLiteral("القنوات"), m_channels);
-	form->addRow(hint(QStringLiteral("المايك وصوت الكمبيوتر وأجهزتهم وفلاترهم بتنعدّل من خلاط الصوت (زر ⋮ و FX). "
+	form->addRow(hint(QStringLiteral("المايك وصوت الكمبيوتر وأجهزتهم وفلاترهم بتنعدّل من خلاط الصوت، من زر القائمة وزر الفلاتر تحت كل صوت. "
 					 "تغيير معدل العيّنة بيتطبّق بعد إعادة تشغيل البرنامج.")));
 	return scrollPage(w);
 }
@@ -446,7 +453,7 @@ QWidget *SettingsDialog::pageHotkeys()
 		m_hotkeys.insert(k.first, edit);
 	}
 	form->addRow(hint(QStringLiteral("الاختصارات بتشتغل والبرنامج مفتوح. وفي اختصار على سطح المكتب «live.studio — تسجيل فوري» "
-					 "(Ctrl+Alt+R): بيفتح البرنامج وبيبلّش التسجيل بكبسة وحدة، حتى لو البرنامج مسكّر.")));
+					 "واختصاره Ctrl+Alt+R، بيفتح البرنامج وبيبلّش التسجيل بكبسة وحدة، حتى لو البرنامج مسكّر.")));
 	return scrollPage(w);
 }
 
