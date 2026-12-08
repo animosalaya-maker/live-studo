@@ -104,6 +104,7 @@ MixerStrip::MixerStrip(obs_source_t *source, QWidget *parent) : QFrame(parent), 
 	m_name->setWordWrap(true);
 	m_name->setStyleSheet("font-weight:bold;font-size:12px;");
 	m_name->setToolTip(m_name->text());
+	m_name->setFixedHeight(m_name->fontMetrics().height() * 2 + 4); // same height for every strip
 	v->addWidget(m_name);
 
 	m_db = new QLabel();
@@ -129,18 +130,15 @@ MixerStrip::MixerStrip(obs_source_t *source, QWidget *parent) : QFrame(parent), 
 
 	auto *buttons = new QHBoxLayout();
 	buttons->setSpacing(2);
-	m_mute = new QToolButton();
+	m_mute = Theme::iconButton("speaker", QStringLiteral("كتم"));
 	m_mute->setCheckable(true);
-	m_mute->setToolTip(QStringLiteral("كتم"));
-	auto *fx = new QToolButton();
-	fx->setText("FX");
-	fx->setToolTip(QStringLiteral("فلاتر الصوت"));
-	auto *more = new QToolButton();
-	more->setText(QStringLiteral("⋮"));
-	more->setToolTip(QStringLiteral("خيارات"));
+	auto *fx = Theme::iconButton("filter", QStringLiteral("فلاتر الصوت"));
+	auto *more = Theme::iconButton("dots", QStringLiteral("خيارات"));
+	buttons->addStretch();
 	buttons->addWidget(m_mute);
 	buttons->addWidget(fx);
 	buttons->addWidget(more);
+	buttons->addStretch();
 	v->addLayout(buttons);
 
 	m_fader = obs_fader_create(OBS_FADER_LOG);
@@ -191,7 +189,7 @@ void MixerStrip::updateMute()
 	const bool muted = obs_source_muted(m_source);
 	const QSignalBlocker b(m_mute);
 	m_mute->setChecked(muted);
-	m_mute->setText(muted ? QStringLiteral("🔇") : QStringLiteral("🔊"));
+	m_mute->setIcon(Theme::icon(muted ? "speaker-off" : "speaker"));
 	m_mute->setToolTip(muted ? QStringLiteral("رجّع الصوت") : QStringLiteral("كتم"));
 	m_meter->setMuted(muted);
 }
@@ -294,15 +292,14 @@ MixerPanel::MixerPanel(QWidget *parent) : QFrame(parent)
 	auto *header = new QHBoxLayout();
 	auto *title = new QLabel(QStringLiteral("خلاط الصوت"));
 	title->setObjectName("panelTitle");
-	auto *add = new QToolButton();
-	add->setText(QStringLiteral("＋ صوت"));
-	add->setToolTip(QStringLiteral("إضافة مايك أو صوت"));
+	auto *add = Theme::iconButton("plus", QStringLiteral("إضافة صوت (مايك، صوت الكمبيوتر، صوت تطبيق)"));
 	add->setPopupMode(QToolButton::InstantPopup);
 	auto *menu = new QMenu(add);
 	add->setMenu(menu);
+	header->setContentsMargins(0, 0, 0, 0);
 	header->addWidget(title);
 	header->addStretch();
-	header->addWidget(add);
+	header->addWidget(add, 0, Qt::AlignTop);
 	layout->addLayout(header);
 
 	connect(menu, &QMenu::aboutToShow, this, [this, menu]() {
@@ -310,7 +307,7 @@ MixerPanel::MixerPanel(QWidget *parent) : QFrame(parent)
 		menu->addSection(QStringLiteral("صوت دائم (بكل المشاهد)"));
 		for (const SourceType &t : SourceTypes::audioList()) {
 			const QString id = t.id;
-			menu->addAction(t.name, this, [this, id]() {
+			menu->addAction(Theme::icon("plus"), t.name, this, [this, id]() {
 				if (!AddSourceDialog::run(id, window(), true))
 					QMessageBox::information(window(), QStringLiteral("إضافة صوت"),
 								 QStringLiteral("وصلت للحد (5 أصوات دائمة). احذف واحد أو ضيف الصوت كمصدر بالمشهد."));

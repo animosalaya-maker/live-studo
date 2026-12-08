@@ -3,6 +3,7 @@
 #include <QFrame>
 
 class QPushButton;
+class QToolButton;
 
 // Right-most panel: start/stop stream, record, replay buffer, virtual camera,
 // settings.
@@ -24,6 +25,6 @@ private:
 	QPushButton *m_stream;
 	QPushButton *m_record;
 	QPushButton *m_replay;
-	QPushButton *m_saveReplay;
+	QToolButton *m_saveReplay;
 	QPushButton *m_vcam;
 };

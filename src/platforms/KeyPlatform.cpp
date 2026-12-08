@@ -24,7 +24,7 @@ bool KeyPlatform::isLinked() const
 
 QString KeyPlatform::accountName() const
 {
-	return isLinked() ? QStringLiteral("مفتاح محفوظ") : QString();
+	return isLinked() ? QStringLiteral("المفتاح محفوظ، بيشتغل تلقائياً مع كل بث") : QString();
 }
 
 void KeyPlatform::setCredentials(const QString &srv, const QString &key)
@@ -56,9 +56,17 @@ void KeyPlatform::link(QWidget *parent)
 	keyEdit->setLayoutDirection(Qt::LeftToRight);
 	keyEdit->setEchoMode(QLineEdit::Password);
 	keyEdit->setPlaceholderText(QStringLiteral("الصق مفتاح البث هون"));
-	form->addRow(QStringLiteral("عنوان الخادم"), serverEdit);
+	// Platforms with a fixed ingest (Kick) only ask for the key.
+	if (m_info.defaultServer.isEmpty())
+		form->addRow(QStringLiteral("عنوان الخادم"), serverEdit);
+	else
+		serverEdit->hide();
 	form->addRow(QStringLiteral("مفتاح البث"), keyEdit);
 	layout->addLayout(form);
+	auto *once = new QLabel(QStringLiteral("بتحطه مرة وحدة بس. بينحفظ بأمان على جهازك وبيشتغل تلقائياً مع كل بث."));
+	once->setObjectName("hint");
+	once->setWordWrap(true);
+	layout->addWidget(once);
 
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
 	buttons->button(QDialogButtonBox::Save)->setText(QStringLiteral("حفظ"));

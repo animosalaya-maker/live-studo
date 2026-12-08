@@ -2,7 +2,13 @@
 
 #include <QApplication>
 #include <QFont>
+#include <QIcon>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPalette>
+#include <QPixmap>
+#include <QToolButton>
+#include <cmath>
 #include <QStyleFactory>
 
 static const char *kStyle = R"(
@@ -37,6 +43,11 @@ QPushButton#danger { color: #ff7a7a; }
 QToolButton { background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 4px; color: #f3ead3; }
 QToolButton:hover { border-color: #3a3122; background: #221d13; color: #f6c24a; }
 QToolButton:checked { background: #3a2f16; color: #f6c24a; border-color: #f6c24a; }
+QToolButton#icon { padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; }
+QToolButton#icon:hover { background: #221d13; border-color: #3a3122; }
+QToolButton#icon:pressed { background: #2a2418; }
+QToolButton#icon:checked { background: #3a1414; border-color: #6b2323; }
+QToolButton#icon::menu-indicator { image: none; width: 0; }
 QToolButton#seg { padding: 6px 16px; border: 1px solid #3a3122; border-radius: 0; }
 QToolButton#seg:checked { background: #f6c24a; color: #1a1408; font-weight: bold; }
 
@@ -110,4 +121,114 @@ void Theme::apply(QApplication &app)
 	f.setPointSizeF(10);
 	app.setFont(f);
 	app.setStyleSheet(kStyle);
+}
+
+static void drawIcon(QPainter &p, const QString &name, const QColor &c)
+{
+	// 24x24 design grid
+	QPen pen(c, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+	p.setPen(pen);
+	p.setBrush(Qt::NoBrush);
+	if (name == "plus") {
+		p.drawLine(QPointF(12, 5), QPointF(12, 19));
+		p.drawLine(QPointF(5, 12), QPointF(19, 12));
+	} else if (name == "minus") {
+		p.drawLine(QPointF(5, 12), QPointF(19, 12));
+	} else if (name == "up" || name == "down") {
+		QPolygonF tri;
+		if (name == "up")
+			tri << QPointF(6, 15) << QPointF(12, 9) << QPointF(18, 15);
+		else
+			tri << QPointF(6, 9) << QPointF(12, 15) << QPointF(18, 9);
+		p.drawPolyline(tri);
+	} else if (name == "edit") {
+		p.drawLine(QPointF(6, 18), QPointF(16.5, 7.5));
+		p.drawLine(QPointF(14.5, 5.5), QPointF(18.5, 9.5));
+		p.drawLine(QPointF(5, 19), QPointF(9, 19));
+	} else if (name == "dots") {
+		p.setPen(Qt::NoPen);
+		p.setBrush(c);
+		for (int y : {6, 12, 18})
+			p.drawEllipse(QPointF(12, y), 1.8, 1.8);
+	} else if (name == "gear") {
+		p.drawEllipse(QPointF(12, 12), 3, 3);
+		for (int i = 0; i < 8; i++) {
+			const double a = i * M_PI / 4;
+			p.drawLine(QPointF(12 + 5.5 * std::cos(a), 12 + 5.5 * std::sin(a)),
+				   QPointF(12 + 8 * std::cos(a), 12 + 8 * std::sin(a)));
+		}
+		p.drawEllipse(QPointF(12, 12), 5.5, 5.5);
+	} else if (name == "filter") {
+		p.drawLine(QPointF(5, 7), QPointF(19, 7));
+		p.drawLine(QPointF(5, 12), QPointF(19, 12));
+		p.drawLine(QPointF(5, 17), QPointF(19, 17));
+		p.setBrush(QColor("#16130c"));
+		p.drawEllipse(QPointF(9, 7), 2, 2);
+		p.drawEllipse(QPointF(15, 12), 2, 2);
+		p.drawEllipse(QPointF(10, 17), 2, 2);
+	} else if (name == "save") {
+		p.drawLine(QPointF(12, 4), QPointF(12, 14));
+		p.drawPolyline(QPolygonF() << QPointF(8, 10.5) << QPointF(12, 14.5) << QPointF(16, 10.5));
+		p.drawPolyline(QPolygonF() << QPointF(5, 15) << QPointF(5, 19) << QPointF(19, 19) << QPointF(19, 15));
+	} else if (name == "trash") {
+		p.drawLine(QPointF(5, 7), QPointF(19, 7));
+		p.drawLine(QPointF(10, 4.5), QPointF(14, 4.5));
+		p.drawRoundedRect(QRectF(7, 7, 10, 12), 1.5, 1.5);
+	} else if (name == "speaker" || name == "speaker-off") {
+		QPainterPath body;
+		body.moveTo(4, 9.5);
+		body.lineTo(7.5, 9.5);
+		body.lineTo(12, 5.5);
+		body.lineTo(12, 18.5);
+		body.lineTo(7.5, 14.5);
+		body.lineTo(4, 14.5);
+		body.closeSubpath();
+		p.drawPath(body);
+		if (name == "speaker") {
+			p.drawArc(QRectF(10, 8.5, 6, 7), -60 * 16, 120 * 16);
+			p.drawArc(QRectF(9, 5.5, 10, 13), -60 * 16, 120 * 16);
+		} else {
+			p.drawLine(QPointF(15, 9.5), QPointF(20, 14.5));
+			p.drawLine(QPointF(20, 9.5), QPointF(15, 14.5));
+		}
+	}
+}
+
+QIcon Theme::icon(const QString &name)
+{
+	QIcon ic;
+	const struct {
+		QIcon::Mode mode;
+		QColor color;
+	} modes[] = {{QIcon::Normal, QColor("#cfc4a8")}, {QIcon::Active, gold}, {QIcon::Disabled, QColor("#5f5747")},
+		     {QIcon::Selected, gold}};
+	for (const auto &m : modes) {
+		for (int scale : {1, 2, 3}) {
+			QPixmap pm(24 * scale, 24 * scale);
+			pm.fill(Qt::transparent);
+			QPainter p(&pm);
+			p.setRenderHint(QPainter::Antialiasing);
+			p.scale(scale, scale);
+			QColor c = m.color;
+			if (name == "speaker-off" && m.mode != QIcon::Disabled)
+				c = QColor("#ff6b6b");
+			drawIcon(p, name, c);
+			p.end();
+			ic.addPixmap(pm, m.mode);
+		}
+	}
+	return ic;
+}
+
+QToolButton *Theme::iconButton(const QString &name, const QString &tooltip)
+{
+	auto *b = new QToolButton();
+	b->setObjectName("icon");
+	b->setIcon(icon(name));
+	b->setIconSize(QSize(16, 16));
+	b->setFixedSize(28, 28);
+	b->setToolTip(tooltip);
+	b->setAutoRaise(true);
+	b->setCursor(Qt::PointingHandCursor);
+	return b;
 }

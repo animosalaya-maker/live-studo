@@ -1,12 +1,14 @@
 #include "ControlsPanel.h"
 
 #include "app/Settings.h"
+#include "Theme.h"
 #include "obs/OutputManager.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QToolButton>
 #include <QStyle>
 #include <QVBoxLayout>
 
@@ -25,7 +27,8 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	m_stream->setMinimumHeight(40);
 	m_record = new QPushButton();
 	m_replay = new QPushButton();
-	m_saveReplay = new QPushButton(QStringLiteral("احفظ الإعادة"));
+	m_saveReplay = Theme::iconButton("save", QStringLiteral("احفظ آخر ثواني (الإعادة الفورية)"));
+	m_saveReplay->setFixedSize(34, 34);
 	m_vcam = new QPushButton();
 	auto *settings = new QPushButton(QStringLiteral("الإعدادات"));
 	auto *exit = new QPushButton(QStringLiteral("خروج"));
@@ -82,19 +85,19 @@ void ControlsPanel::toggleStreaming()
 	OutputManager &out = OutputManager::get();
 	Settings &s = Settings::get();
 	if (out.streaming()) {
-		if (s.flag("general/confirm_stop", true) &&
+		if (s.flag("app/confirm_stop", true) &&
 		    QMessageBox::question(window(), QStringLiteral("إيقاف البث"), QStringLiteral("أكيد بدك توقف البث على كل المنصات؟")) !=
 			    QMessageBox::Yes)
 			return;
 		out.stopStreaming();
-		if (s.flag("general/record_with_stream", false) && out.recording())
+		if (s.flag("app/record_with_stream", false) && out.recording())
 			out.stopRecording();
 	} else {
-		if (s.flag("general/confirm_start", false) &&
+		if (s.flag("app/confirm_start", false) &&
 		    QMessageBox::question(window(), QStringLiteral("بدء البث"), QStringLiteral("نبلّش البث هلق؟")) != QMessageBox::Yes)
 			return;
 		out.startStreaming();
-		if (s.flag("general/record_with_stream", false) && !out.recording()) {
+		if (s.flag("app/record_with_stream", false) && !out.recording()) {
 			QString err;
 			out.startRecording(err);
 		}
@@ -131,8 +134,8 @@ void ControlsPanel::refresh()
 	m_record->style()->polish(m_record);
 
 	const bool replay = out.replayActive();
-	m_replay->setText(replay ? QStringLiteral("إيقاف الإعادة الفورية") : QStringLiteral("الإعادة الفورية"));
+	m_replay->setText(replay ? QStringLiteral("إيقاف الإعادة") : QStringLiteral("الإعادة الفورية"));
 	m_saveReplay->setEnabled(replay);
 	m_vcam->setText(out.virtualCamActive() ? QStringLiteral("إيقاف الكاميرا الافتراضية")
-					       : QStringLiteral("تشغيل الكاميرا الافتراضية"));
+					       : QStringLiteral("الكاميرا الافتراضية"));
 }

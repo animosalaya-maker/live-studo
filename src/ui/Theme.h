@@ -3,6 +3,9 @@
 #include <QColor>
 
 class QApplication;
+class QIcon;
+class QString;
+class QToolButton;
 
 // The gold-on-black look of live.studio.
 namespace Theme {
@@ -16,4 +19,10 @@ inline const QColor muted("#9a8f76");
 inline const QColor live("#ff3b3b");
 
 void apply(QApplication &app);
+
+// Small line icons drawn in code (crisp at any DPI):
+// plus, minus, gear, up, down, edit, dots, speaker, speaker-off, filter, trash.
+QIcon icon(const QString &name);
+// Compact square icon button used under lists and in the mixer.
+QToolButton *iconButton(const QString &name, const QString &tooltip);
 } // namespace Theme

@@ -1,5 +1,6 @@
 #include "ScenesPanel.h"
 
+#include "Theme.h"
 #include "obs/ObsCore.h"
 
 #include <QHBoxLayout>
@@ -11,13 +12,6 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-static QToolButton *toolButton(const QString &text, const QString &tip)
-{
-	auto *b = new QToolButton();
-	b->setText(text);
-	b->setToolTip(tip);
-	return b;
-}
 
 ScenesPanel::ScenesPanel(QWidget *parent) : QFrame(parent)
 {
@@ -34,11 +28,11 @@ ScenesPanel::ScenesPanel(QWidget *parent) : QFrame(parent)
 	layout->addWidget(m_list, 1);
 
 	auto *row = new QHBoxLayout();
-	auto *add = toolButton(QStringLiteral("＋"), QStringLiteral("مشهد جديد"));
-	auto *remove = toolButton(QStringLiteral("－"), QStringLiteral("حذف المشهد"));
-	auto *rename = toolButton(QStringLiteral("✎"), QStringLiteral("إعادة تسمية"));
-	auto *up = toolButton(QStringLiteral("▲"), QStringLiteral("لفوق"));
-	auto *down = toolButton(QStringLiteral("▼"), QStringLiteral("لتحت"));
+	auto *add = Theme::iconButton("plus", QStringLiteral("مشهد جديد"));
+	auto *remove = Theme::iconButton("minus", QStringLiteral("حذف المشهد"));
+	auto *rename = Theme::iconButton("edit", QStringLiteral("إعادة تسمية"));
+	auto *up = Theme::iconButton("up", QStringLiteral("لفوق"));
+	auto *down = Theme::iconButton("down", QStringLiteral("لتحت"));
 	for (auto *b : {add, remove, rename})
 		row->addWidget(b);
 	row->addStretch();

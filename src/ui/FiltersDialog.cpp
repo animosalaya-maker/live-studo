@@ -2,6 +2,7 @@
 
 #include "PreviewWidget.h"
 #include "PropertiesView.h"
+#include "Theme.h"
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -70,17 +71,13 @@ FiltersDialog::FiltersDialog(obs_source_t *source, QWidget *parent) : QDialog(pa
 	m_list = new QListWidget();
 	lv->addWidget(m_list, 1);
 	auto *row = new QHBoxLayout();
-	auto *add = new QToolButton();
-	add->setText(QStringLiteral("＋ إضافة"));
+	auto *add = Theme::iconButton("plus", QStringLiteral("إضافة فلتر"));
 	add->setPopupMode(QToolButton::InstantPopup);
 	auto *menu = new QMenu(add);
 	add->setMenu(menu);
-	auto *remove = new QToolButton();
-	remove->setText(QStringLiteral("حذف"));
-	auto *up = new QToolButton();
-	up->setText(QStringLiteral("▲"));
-	auto *down = new QToolButton();
-	down->setText(QStringLiteral("▼"));
+	auto *remove = Theme::iconButton("minus", QStringLiteral("حذف الفلتر"));
+	auto *up = Theme::iconButton("up", QStringLiteral("لفوق"));
+	auto *down = Theme::iconButton("down", QStringLiteral("لتحت"));
 	row->addWidget(add);
 	row->addWidget(remove);
 	row->addStretch();
@@ -221,7 +218,7 @@ void FiltersDialog::showFilter(int row)
 	m_props = nullptr;
 	obs_source_t *f = filterAt(row);
 	if (!f) {
-		auto *hint = new QLabel(QStringLiteral("ما في فلاتر. اضغط «＋ إضافة» لتضيف فلتر (مثلاً إزالة الضجيج للمايك)."));
+		auto *hint = new QLabel(QStringLiteral("ما في فلاتر. اضغط «+» تحت القائمة لتضيف فلتر (مثلاً إزالة الضجيج للمايك)."));
 		hint->setObjectName("hint");
 		hint->setWordWrap(true);
 		hint->setAlignment(Qt::AlignCenter);

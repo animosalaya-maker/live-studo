@@ -136,8 +136,8 @@ MainWindow::MainWindow()
 	updateStatus();
 
 	// first run: send the user to link accounts
-	if (!s.flag("general/welcomed", false)) {
-		s.setValue("general/welcomed", true);
+	if (!s.flag("app/welcomed", false)) {
+		s.setValue("app/welcomed", true);
 		QTimer::singleShot(600, this, [this]() {
 			if (QMessageBox::question(this, QStringLiteral("أهلاً بـ live.studio"),
 						  QStringLiteral("بدك تربط حساباتك (يوتيوب، فيسبوك، تويتش، تيك توك…) هلق؟ "

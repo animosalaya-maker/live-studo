@@ -115,7 +115,7 @@ bool ObsCore::startup(QString &error)
 	}
 #endif
 
-	const QString locale = Settings::get().text("general/language", "ar-SA");
+	const QString locale = Settings::get().text("app/language", "ar-SA");
 	const QString obsConfig = Settings::configDir() + "/obs";
 	QDir().mkpath(obsConfig);
 

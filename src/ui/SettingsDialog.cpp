@@ -131,14 +131,14 @@ QWidget *SettingsDialog::pageGeneral()
 	Settings &s = Settings::get();
 	auto *w = new QWidget();
 	auto *form = new QFormLayout(w);
-	m_language = combo({{QStringLiteral("العربية"), "ar-SA"}, {"English", "en-US"}}, s.text("general/language", "ar-SA"));
+	m_language = combo({{QStringLiteral("العربية"), "ar-SA"}, {"English", "en-US"}}, s.text("app/language", "ar-SA"));
 	form->addRow(QStringLiteral("لغة أسماء المصادر والفلاتر"), m_language);
 	m_confirmStart = new QCheckBox(QStringLiteral("اسألني قبل ما يبلّش البث"));
-	m_confirmStart->setChecked(s.flag("general/confirm_start", false));
+	m_confirmStart->setChecked(s.flag("app/confirm_start", false));
 	m_confirmStop = new QCheckBox(QStringLiteral("اسألني قبل ما يوقف البث"));
-	m_confirmStop->setChecked(s.flag("general/confirm_stop", true));
+	m_confirmStop->setChecked(s.flag("app/confirm_stop", true));
 	m_recordWithStream = new QCheckBox(QStringLiteral("سجّل تلقائياً كل ما بلّشت بث"));
-	m_recordWithStream->setChecked(s.flag("general/record_with_stream", false));
+	m_recordWithStream->setChecked(s.flag("app/record_with_stream", false));
 	form->addRow(m_confirmStart);
 	form->addRow(m_confirmStop);
 	form->addRow(m_recordWithStream);
@@ -462,10 +462,10 @@ QWidget *SettingsDialog::pageAdvanced()
 void SettingsDialog::save()
 {
 	Settings &s = Settings::get();
-	s.setValue("general/language", m_language->currentData());
-	s.setValue("general/confirm_start", m_confirmStart->isChecked());
-	s.setValue("general/confirm_stop", m_confirmStop->isChecked());
-	s.setValue("general/record_with_stream", m_recordWithStream->isChecked());
+	s.setValue("app/language", m_language->currentData());
+	s.setValue("app/confirm_start", m_confirmStart->isChecked());
+	s.setValue("app/confirm_stop", m_confirmStop->isChecked());
+	s.setValue("app/record_with_stream", m_recordWithStream->isChecked());
 
 	s.setValue("stream/title", m_title->text().trimmed());
 	s.setValue("stream/description", m_description->toPlainText());

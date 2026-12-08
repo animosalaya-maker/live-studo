@@ -25,7 +25,8 @@ PlatformRegistry::PlatformRegistry()
 	m_platforms.append(new KeyPlatform(
 		{"kick", QStringLiteral("كيك"), "K", QColor("#53fc18"),
 		 QStringLiteral("rtmps://fa723fc1b171.global-contribute.live-video.net:443/app/"),
-		 QStringLiteral("من موقع كيك: Dashboard ← Settings ← Stream URL & Key. انسخ المفتاح والصقه هون."),
+		 QStringLiteral("من موقع كيك: Creator Dashboard ← Settings ← Stream URL & Key، انسخ «Stream Key» والصقه هون. "
+				"عنوان الخادم محطوط تلقائياً."),
 		 Canvas::Wide}));
 	m_platforms.append(new KeyPlatform(
 		{"instagram", QStringLiteral("إنستغرام"), "IG", QColor("#e1306c"), QString(),

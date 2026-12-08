@@ -3,6 +3,7 @@
 #include "AddSourceDialog.h"
 #include "FiltersDialog.h"
 #include "PropertiesDialog.h"
+#include "Theme.h"
 
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -14,13 +15,6 @@
 #include <QVBoxLayout>
 
 
-static QToolButton *toolButton(const QString &text, const QString &tip)
-{
-	auto *b = new QToolButton();
-	b->setText(text);
-	b->setToolTip(tip);
-	return b;
-}
 
 SourcesPanel::SourcesPanel(QWidget *parent) : QFrame(parent)
 {
@@ -36,16 +30,16 @@ SourcesPanel::SourcesPanel(QWidget *parent) : QFrame(parent)
 	layout->addWidget(m_list, 1);
 
 	auto *row = new QHBoxLayout();
-	auto *add = toolButton(QStringLiteral("＋"), QStringLiteral("إضافة مصدر"));
+	auto *add = Theme::iconButton("plus", QStringLiteral("إضافة مصدر"));
 	add->setPopupMode(QToolButton::InstantPopup);
 	auto *addMenu = new QMenu(add);
 	add->setMenu(addMenu);
 	connect(addMenu, &QMenu::aboutToShow, this, [this, addMenu]() { fillAddMenu(addMenu); });
-	auto *remove = toolButton(QStringLiteral("－"), QStringLiteral("حذف المصدر"));
-	auto *props = toolButton(QStringLiteral("⚙"), QStringLiteral("الخصائص"));
-	auto *filters = toolButton(QStringLiteral("FX"), QStringLiteral("الفلاتر"));
-	auto *up = toolButton(QStringLiteral("▲"), QStringLiteral("لفوق"));
-	auto *down = toolButton(QStringLiteral("▼"), QStringLiteral("لتحت"));
+	auto *remove = Theme::iconButton("minus", QStringLiteral("حذف المصدر"));
+	auto *props = Theme::iconButton("gear", QStringLiteral("الخصائص"));
+	auto *filters = Theme::iconButton("filter", QStringLiteral("الفلاتر"));
+	auto *up = Theme::iconButton("up", QStringLiteral("لفوق"));
+	auto *down = Theme::iconButton("down", QStringLiteral("لتحت"));
 	for (auto *b : {add, remove, props, filters})
 		row->addWidget(b);
 	row->addStretch();
@@ -198,7 +192,7 @@ void SourcesPanel::move(obs_order_movement dir)
 void SourcesPanel::showItemMenu(obs_source_t *src, const QPoint &globalPos)
 {
 	QMenu menu(this);
-	QMenu *addMenu = menu.addMenu(QStringLiteral("＋ إضافة مصدر"));
+	QMenu *addMenu = menu.addMenu(Theme::icon("plus"), QStringLiteral("إضافة مصدر"));
 	fillAddMenu(addMenu);
 	if (src) {
 		menu.addSeparator();
