@@ -104,6 +104,15 @@ cmake --build build --config RelWithDebInfo
 
 <div dir="rtl">
 
+### نسخة ويندوز من لينكس (بدون ويندوز وبدون GitHub Actions)
+
+```bash
+tools/cross/build-windows.sh ~/win-build
+```
+
+بيبني libobs و live.studio لويندوز 64-بت بـ clang-cl، وبيطلّع ملف zip جاهز
+(`live.studio-<version>-windows-x64.zip`). التفاصيل والمتطلبات بأول السكربت.
+
 ### لينكس (للتطوير)
 
 </div>

@@ -1,0 +1,893 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d8af296..e82b481 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,11 +1,11 @@
+ cmake_minimum_required(VERSION 3.22...3.25)
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "(Darwin)" OR OBS_CMAKE_VERSION VERSION_GREATER_EQUAL 3.0.0)
++if(CMAKE_SYSTEM_NAME MATCHES "(Darwin)" OR OBS_CMAKE_VERSION VERSION_GREATER_EQUAL 3.0.0)
+   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
+ 
+   project(obs-studio VERSION ${OBS_VERSION_CANONICAL})
+ 
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "(Windows)" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
++  if(CMAKE_SYSTEM_NAME MATCHES "(Windows)" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/32bit/projects.cmake")
+     return()
+   endif()
+diff --git a/cmake/Modules/FindAMF.cmake b/cmake/Modules/FindAMF.cmake
+index b67c31a..619ce56 100644
+--- a/cmake/Modules/FindAMF.cmake
++++ b/cmake/Modules/FindAMF.cmake
+@@ -63,9 +63,9 @@ else()
+   set(AMF_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(AMF_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(AMF_ERROR_REASON "Ensure AMF headers are available in local library paths.")
+ endif()
+ 
+diff --git a/cmake/Modules/FindAsio.cmake b/cmake/Modules/FindAsio.cmake
+index 78229f9..f77a5c9 100644
+--- a/cmake/Modules/FindAsio.cmake
++++ b/cmake/Modules/FindAsio.cmake
+@@ -65,9 +65,9 @@ else()
+   set(Asio_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Asio_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Asio_ERROR_REASON "Ensure Asio library is available in local include paths.")
+ endif()
+ 
+diff --git a/cmake/Modules/FindFFnvcodec.cmake b/cmake/Modules/FindFFnvcodec.cmake
+index 5a5c200..f20b88b 100644
+--- a/cmake/Modules/FindFFnvcodec.cmake
++++ b/cmake/Modules/FindFFnvcodec.cmake
+@@ -69,9 +69,9 @@ else()
+   set(FFnvcodec_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(FFnvcodec_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(FFnvcodec_ERROR_REASON "Ensure FFnvcodec headers are available in local include paths.")
+ endif()
+ 
+diff --git a/cmake/Modules/FindLibAJANTV2.cmake b/cmake/Modules/FindLibAJANTV2.cmake
+index 2ae1801..e0dbbda 100644
+--- a/cmake/Modules/FindLibAJANTV2.cmake
++++ b/cmake/Modules/FindLibAJANTV2.cmake
+@@ -135,11 +135,11 @@ if(LIBAJANTV2_FOUND)
+   set(AJA_LIBRARIES_INCLUDE_DIRS
+       ${AJA_LIBRARIES_INCLUDE_DIR} ${AJA_LIBRARIES_INCLUDE_DIR}/ajaanc ${AJA_LIBRARIES_INCLUDE_DIR}/ajabase
+       ${AJA_LIBRARIES_INCLUDE_DIR}/ajantv2 ${AJA_LIBRARIES_INCLUDE_DIR}/ajantv2/includes)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
++  if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+     list(APPEND LibAJANTV2_INCLUDE_DIRS ${AJA_LIBRARIES_INCLUDE_DIR}/ajantv2/src/win)
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     list(APPEND LibAJANTV2_INCLUDE_DIRS ${AJA_LIBRARIES_INCLUDE_DIR}/ajantv2/src/mac)
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux")
+     list(APPEND LibAJANTV2_INCLUDE_DIRS ${AJA_LIBRARIES_INCLUDE_DIR}/ajantv2/src/lin)
+   endif()
+ 
+diff --git a/cmake/Modules/FindUthash.cmake b/cmake/Modules/FindUthash.cmake
+index fde6bd5..69897a4 100644
+--- a/cmake/Modules/FindUthash.cmake
++++ b/cmake/Modules/FindUthash.cmake
+@@ -57,9 +57,9 @@ else()
+   set(Uthash_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Uthash_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Uthash_ERROR_REASON "Ensure uthash library is available in local include paths.")
+ endif()
+ 
+diff --git a/cmake/Modules/FindVPL.cmake b/cmake/Modules/FindVPL.cmake
+index 21faabd..e6f8de7 100644
+--- a/cmake/Modules/FindVPL.cmake
++++ b/cmake/Modules/FindVPL.cmake
+@@ -99,9 +99,9 @@ else()
+   set(VPL_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(VPL_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(VPL_ERROR_REASON "Ensure VPL headers are available in local library paths.")
+ endif()
+ 
+diff --git a/cmake/Modules/FindWebsocketpp.cmake b/cmake/Modules/FindWebsocketpp.cmake
+index edbd1f6..e8765e9 100644
+--- a/cmake/Modules/FindWebsocketpp.cmake
++++ b/cmake/Modules/FindWebsocketpp.cmake
+@@ -63,9 +63,9 @@ else()
+   set(Websocketpp_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Websocketpp_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Websocketpp_ERROR_REASON "Ensure WebSocket++ library is available in local include paths.")
+ endif()
+ 
+diff --git a/cmake/Modules/Findqrcodegencpp.cmake b/cmake/Modules/Findqrcodegencpp.cmake
+index 6ee0638..acada01 100644
+--- a/cmake/Modules/Findqrcodegencpp.cmake
++++ b/cmake/Modules/Findqrcodegencpp.cmake
+@@ -47,7 +47,7 @@ endif()
+ 
+ # qrcodegencpp_set_soname: Set SONAME on imported library target
+ macro(qrcodegencpp_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${qrcodegencpp_LIBRARY}' | grep -v '${qrcodegencpp_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -56,7 +56,7 @@ macro(qrcodegencpp_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET qrcodegencpp::qrcodegencpp PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "${CMAKE_OBJDUMP} -p '${qrcodegencpp_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -110,7 +110,7 @@ else()
+   set(qrcodegencpp_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+   find_library(
+     qrcodegencpp_IMPLIB
+     NAMES qrcodegencpp qrcodegencpp
+@@ -126,9 +126,9 @@ else()
+     DOC "qrcodegencpp location")
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(qrcodegencpp_ERROR_REASON "Ensure that a qrcodegencpp distribution is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(qrcodegencpp_ERROR_REASON "Ensure that qrcodegencpp is installed on the system.")
+ endif()
+ 
+diff --git a/cmake/common/osconfig.cmake b/cmake/common/osconfig.cmake
+index c5cdb4e..f999ad9 100644
+--- a/cmake/common/osconfig.cmake
++++ b/cmake/common/osconfig.cmake
+@@ -4,19 +4,19 @@ include_guard(GLOBAL)
+ 
+ # Set minimum CMake version specific to host operating system, add OS-specific module directory to default search paths,
+ # and set helper variables for OS detection in other CMake list files.
+-if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
++if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+   set(CMAKE_C_EXTENSIONS FALSE)
+   set(CMAKE_CXX_EXTENSIONS FALSE)
+   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/windows")
+   set(OS_WINDOWS TRUE)
+-elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
++elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+   set(CMAKE_C_EXTENSIONS FALSE)
+   set(CMAKE_CXX_EXTENSIONS FALSE)
+   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/macos")
+   set(OS_MACOS TRUE)
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD|OpenBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD|OpenBSD")
+   set(CMAKE_CXX_EXTENSIONS FALSE)
+   list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/linux")
+-  string(TOUPPER "${CMAKE_HOST_SYSTEM_NAME}" _SYSTEM_NAME_U)
++  string(TOUPPER "${CMAKE_SYSTEM_NAME}" _SYSTEM_NAME_U)
+   set(OS_${_SYSTEM_NAME_U} TRUE)
+ endif()
+diff --git a/cmake/finders/FindAMF.cmake b/cmake/finders/FindAMF.cmake
+index 18cd4c1..ca5b001 100644
+--- a/cmake/finders/FindAMF.cmake
++++ b/cmake/finders/FindAMF.cmake
+@@ -63,9 +63,9 @@ else()
+   set(AMF_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(AMF_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(AMF_ERROR_REASON "Ensure AMF headers are available in local library paths.")
+ endif()
+ 
+diff --git a/cmake/finders/FindAsio.cmake b/cmake/finders/FindAsio.cmake
+index 355ce09..53744c0 100644
+--- a/cmake/finders/FindAsio.cmake
++++ b/cmake/finders/FindAsio.cmake
+@@ -65,9 +65,9 @@ else()
+   set(Asio_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Asio_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Asio_ERROR_REASON "Ensure Asio library is available in local include paths.")
+ endif()
+ 
+diff --git a/cmake/finders/FindCEF.cmake b/cmake/finders/FindCEF.cmake
+index a644ec2..fd08349 100644
+--- a/cmake/finders/FindCEF.cmake
++++ b/cmake/finders/FindCEF.cmake
+@@ -87,7 +87,7 @@ else()
+   set(CEF_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME STREQUAL Windows)
++if(CMAKE_SYSTEM_NAME STREQUAL Windows)
+   find_library(
+     CEF_IMPLIB_RELEASE
+     NAMES cef.lib libcef.lib
+@@ -120,7 +120,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL Windows)
+     NO_DEFAULT_PATH
+     PATHS "${CEF_ROOT_DIR}/build/libcef_dll/Debug" "${CEF_ROOT_DIR}/build/libcef_dll_wrapper/Debug"
+     DOC "Chromium Embedded Framework static library wrapper (debug).")
+-elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL Darwin)
++elseif(CMAKE_SYSTEM_NAME STREQUAL Darwin)
+   find_library(
+     CEF_LIBRARY_RELEASE
+     NAMES "Chromium Embedded Framework"
+@@ -142,7 +142,7 @@ elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL Darwin)
+     NO_DEFAULT_PATH
+     PATHS "${CEF_ROOT_DIR}/build/libcef_dll/Debug" "${CEF_ROOT_DIR}/build/libcef_dll_wrapper/Debug"
+     DOC "Chromium Embedded Framework static library wrapper (debug).")
+-elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL Linux)
++elseif(CMAKE_SYSTEM_NAME STREQUAL Linux)
+   find_library(
+     CEF_LIBRARY_RELEASE
+     NAMES libcef.so
+diff --git a/cmake/finders/FindFFmpeg.cmake b/cmake/finders/FindFFmpeg.cmake
+index e4e7469..777d517 100644
+--- a/cmake/finders/FindFFmpeg.cmake
++++ b/cmake/finders/FindFFmpeg.cmake
+@@ -131,7 +131,7 @@ macro(FFmpeg_find_component component)
+   list(GET component_${component} 1 component_name)
+   list(GET component_${component} 2 component_header)
+ 
+-  if(NOT CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
++  if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
+     find_package(PkgConfig QUIET)
+     if(PKG_CONFIG_FOUND)
+       pkg_search_module(PC_FFmpeg_${component} QUIET ${component_libname})
+@@ -147,7 +147,7 @@ macro(FFmpeg_find_component component)
+ 
+   ffmpeg_check_version()
+ 
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
++  if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+     find_library(
+       FFmpeg_${component}_IMPLIB
+       NAMES ${component_libname} ${component_name}
+@@ -230,7 +230,7 @@ endmacro()
+ 
+ # FFmpeg_set_soname: Set SONAME property on imported library targets
+ macro(FFmpeg_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${FFmpeg_${component}_LIBRARY}' | grep -v '${FFmpeg_${component}_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -239,7 +239,7 @@ macro(FFmpeg_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET FFmpeg::${component} PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${FFmpeg_${component}_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -285,9 +285,9 @@ list(REMOVE_DUPLICATES FFmpeg_INCLUDE_DIRS)
+ list(REMOVE_DUPLICATES FFmpeg_LIBRARIES)
+ list(REMOVE_DUPLICATES FFmpeg_DEFINITIONS)
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(FFmpeg_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(FFmpeg_ERROR_REASON "Ensure that required FFmpeg libraries are installed on the system.")
+ endif()
+ 
+diff --git a/cmake/finders/FindFFnvcodec.cmake b/cmake/finders/FindFFnvcodec.cmake
+index 5a5c200..f20b88b 100644
+--- a/cmake/finders/FindFFnvcodec.cmake
++++ b/cmake/finders/FindFFnvcodec.cmake
+@@ -69,9 +69,9 @@ else()
+   set(FFnvcodec_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(FFnvcodec_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(FFnvcodec_ERROR_REASON "Ensure FFnvcodec headers are available in local include paths.")
+ endif()
+ 
+diff --git a/cmake/finders/FindLibAJANTV2.cmake b/cmake/finders/FindLibAJANTV2.cmake
+index 8a667a5..2853289 100644
+--- a/cmake/finders/FindLibAJANTV2.cmake
++++ b/cmake/finders/FindLibAJANTV2.cmake
+@@ -107,9 +107,9 @@ endif()
+ include(SelectLibraryConfigurations)
+ select_library_configurations(LibAJANTV2)
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(LibAJANTV2_ERROR_REASON "Ensure obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(LibAJANTV2_ERROR_REASON "Ensure ajantv2 static libraries are available in local library paths.")
+ endif()
+ 
+@@ -129,11 +129,11 @@ if(LibAJANTV2_FOUND)
+     ${LibAJANTV2_INCLUDE_DIR}/ajabase
+     ${LibAJANTV2_INCLUDE_DIR}/ajantv2
+     ${LibAJANTV2_INCLUDE_DIR}/ajantv2/includes)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
++  if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+     list(APPEND LibAJANTV2_INCLUDE_DIRS ${LibAJANTV2_INCLUDE_DIR}/ajantv2/src/win)
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     list(APPEND LibAJANTV2_INCLUDE_DIRS ${LibAJANTV2_INCLUDE_DIR}/ajantv2/src/mac)
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux")
+     list(APPEND LibAJANTV2_INCLUDE_DIRS ${LibAJANTV2_INCLUDE_DIR}/ajantv2/src/lin)
+   endif()
+ 
+diff --git a/cmake/finders/FindLibrist.cmake b/cmake/finders/FindLibrist.cmake
+index bfd89df..8e32a25 100644
+--- a/cmake/finders/FindLibrist.cmake
++++ b/cmake/finders/FindLibrist.cmake
+@@ -49,7 +49,7 @@ endif()
+ 
+ # Librist_set_soname: Set SONAME on imported library target
+ macro(Librist_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${Librist_LIBRARY}' | grep -v '${Librist_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -58,7 +58,7 @@ macro(Librist_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET Librist::Librist PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${Librist_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -103,9 +103,9 @@ find_library(
+   PATHS /usr/lib /usr/local/lib
+   DOC "Librist location")
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Librist_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Librist_ERROR_REASON "Ensure librist libraries are available in local library paths.")
+ endif()
+ 
+diff --git a/cmake/finders/FindLibrnnoise.cmake b/cmake/finders/FindLibrnnoise.cmake
+index 21424ec..feeae53 100644
+--- a/cmake/finders/FindLibrnnoise.cmake
++++ b/cmake/finders/FindLibrnnoise.cmake
+@@ -50,7 +50,7 @@ endif()
+ 
+ # librrnoise_set_soname: Set SONAME on imported library target
+ macro(librnnoise_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${Librnnoise_LIBRARY}' | grep -v '${Librnnoise_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -59,7 +59,7 @@ macro(librnnoise_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET Librnnoise::Librnnoise PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${Librnnoise_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -98,9 +98,9 @@ find_library(
+   PATHS /usr/lib /usr/local/lib
+   DOC "Librnnoise location")
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Librnnoise_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Librnnoise_ERROR_REASON "Ensure librnnoise libraries are available in local libary paths.")
+ endif()
+ 
+diff --git a/cmake/finders/FindLibspeexdsp.cmake b/cmake/finders/FindLibspeexdsp.cmake
+index 14981f7..4bf92ea 100644
+--- a/cmake/finders/FindLibspeexdsp.cmake
++++ b/cmake/finders/FindLibspeexdsp.cmake
+@@ -50,7 +50,7 @@ endif()
+ 
+ # libspeexdsp_set_soname: Set SONAME on imported library target
+ macro(libspeexdsp_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${Libspeexdsp_LIBRARY}' | grep -v '${Libspeexdsp_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -59,7 +59,7 @@ macro(libspeexdsp_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET SpeexDSP::Libspeexdsp PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${Libspeexdsp_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -98,9 +98,9 @@ find_library(
+   PATHS /usr/lib /usr/local/lib
+   DOC "Libspeexdsp location")
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Libspeexdsp_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Libspeexdsp_ERROR_REASON "Ensure that libspeexdsp is installed on the system.")
+ endif()
+ 
+diff --git a/cmake/finders/FindLibsrt.cmake b/cmake/finders/FindLibsrt.cmake
+index 51413cf..469cf90 100644
+--- a/cmake/finders/FindLibsrt.cmake
++++ b/cmake/finders/FindLibsrt.cmake
+@@ -50,7 +50,7 @@ endif()
+ 
+ # libsrt_set_soname: Set SONAME on imported library target
+ macro(libsrt_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${Libsrt_LIBRARY}' | grep -v '${Libsrt_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -59,7 +59,7 @@ macro(libsrt_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET Libsrt::Libsrt PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${Libsrt_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -101,9 +101,9 @@ find_library(
+   PATHS /usr/lib /usr/local/lib
+   DOC "Libsrt location")
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Libsrt_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Libsrt_ERROR_REASON "Ensure libsrt libraries are available in local library paths.")
+ endif()
+ 
+diff --git a/cmake/finders/FindLibx264.cmake b/cmake/finders/FindLibx264.cmake
+index a09c3f0..4bcf86d 100644
+--- a/cmake/finders/FindLibx264.cmake
++++ b/cmake/finders/FindLibx264.cmake
+@@ -50,7 +50,7 @@ endif()
+ 
+ # Libx264_set_soname: Set SONAME on imported library target
+ macro(Libx264_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${Libx264_LIBRARY}' | grep -v '${Libx264_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -59,7 +59,7 @@ macro(Libx264_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET Libx264::Libx264 PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${Libx264_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -115,7 +115,7 @@ else()
+   set(Libx264_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+   find_library(
+     Libx264_IMPLIB
+     NAMES x264 libx264
+@@ -131,9 +131,9 @@ else()
+     DOC "Libx264 location")
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Libx264_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Libx264_ERROR_REASON "Ensure that x264 is installed on the system.")
+ endif()
+ 
+diff --git a/cmake/finders/FindLuajit.cmake b/cmake/finders/FindLuajit.cmake
+index 28e4ff3..6e152e8 100644
+--- a/cmake/finders/FindLuajit.cmake
++++ b/cmake/finders/FindLuajit.cmake
+@@ -49,7 +49,7 @@ endif()
+ 
+ # Luajit_set_soname: Set SONAME on imported library target
+ macro(Luajit_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${Luajit_LIBRARY}' | grep -v '${Luajit_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -58,7 +58,7 @@ macro(Luajit_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET Luajit::Luajit PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${Luajit_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -100,9 +100,9 @@ find_library(
+   PATHS /usr/lib /usr/local/lib
+   DOC "Luajit location")
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Luajit_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Luajit_ERROR_REASON "Ensure that LuaJIT is installed on the system.")
+ endif()
+ 
+diff --git a/cmake/finders/FindMbedTLS.cmake b/cmake/finders/FindMbedTLS.cmake
+index 0bec57d..5a1b81e 100644
+--- a/cmake/finders/FindMbedTLS.cmake
++++ b/cmake/finders/FindMbedTLS.cmake
+@@ -76,7 +76,7 @@ endif()
+ 
+ # MbedTLS_set_soname: Set SONAME on imported library targets
+ macro(MbedTLS_set_soname component)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${Mbed${component}_LIBRARY}' | grep -v '${Mbed${component}_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -85,7 +85,7 @@ macro(MbedTLS_set_soname component)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET MbedTLS::Mbed${component} PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${Mbed${component}_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -160,9 +160,9 @@ if(MbedTLS_LIBRARY
+   unset(CMAKE_REQUIRED_INCLUDES)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(MbedTLS_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(MbedTLS_ERROR_REASON "Ensure that MbedTLS is installed on the system.")
+ endif()
+ 
+diff --git a/cmake/finders/FindUthash.cmake b/cmake/finders/FindUthash.cmake
+index fde6bd5..69897a4 100644
+--- a/cmake/finders/FindUthash.cmake
++++ b/cmake/finders/FindUthash.cmake
+@@ -57,9 +57,9 @@ else()
+   set(Uthash_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Uthash_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Uthash_ERROR_REASON "Ensure uthash library is available in local include paths.")
+ endif()
+ 
+diff --git a/cmake/finders/FindVPL.cmake b/cmake/finders/FindVPL.cmake
+index 2180321..0d4dbef 100644
+--- a/cmake/finders/FindVPL.cmake
++++ b/cmake/finders/FindVPL.cmake
+@@ -95,9 +95,9 @@ else()
+   set(VPL_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(VPL_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(VPL_ERROR_REASON "Ensure VPL headers are available in local library paths.")
+ endif()
+ 
+diff --git a/cmake/finders/FindWebsocketpp.cmake b/cmake/finders/FindWebsocketpp.cmake
+index 0806438..ff68958 100644
+--- a/cmake/finders/FindWebsocketpp.cmake
++++ b/cmake/finders/FindWebsocketpp.cmake
+@@ -63,9 +63,9 @@ else()
+   set(Websocketpp_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(Websocketpp_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(Websocketpp_ERROR_REASON "Ensure WebSocket++ library is available in local include paths.")
+ endif()
+ 
+diff --git a/cmake/finders/Findjansson.cmake b/cmake/finders/Findjansson.cmake
+index 07d6c89..89195c4 100644
+--- a/cmake/finders/Findjansson.cmake
++++ b/cmake/finders/Findjansson.cmake
+@@ -49,7 +49,7 @@ endif()
+ 
+ # jansson_set_soname: Set SONAME on imported library targets
+ macro(jansson_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${jansson_LIBRARY}' | grep -v '${jansson_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -58,7 +58,7 @@ macro(jansson_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET jansson::jansson PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "objdump -p '${jansson_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -101,9 +101,9 @@ find_library(
+   PATHS /usr/lib /usr/local/lib
+   DOC "jansson location")
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(jansson_ERROR_REASON "Ensure that obs-deps is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(jansson_ERROR_REASON "Ensure that jansson is installed on the system.")
+ endif()
+ 
+diff --git a/cmake/finders/Findqrcodegencpp.cmake b/cmake/finders/Findqrcodegencpp.cmake
+index 6ee0638..acada01 100644
+--- a/cmake/finders/Findqrcodegencpp.cmake
++++ b/cmake/finders/Findqrcodegencpp.cmake
+@@ -47,7 +47,7 @@ endif()
+ 
+ # qrcodegencpp_set_soname: Set SONAME on imported library target
+ macro(qrcodegencpp_set_soname)
+-  if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin")
++  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+     execute_process(
+       COMMAND sh -c "otool -D '${qrcodegencpp_LIBRARY}' | grep -v '${qrcodegencpp_LIBRARY}'"
+       OUTPUT_VARIABLE _output
+@@ -56,7 +56,7 @@ macro(qrcodegencpp_set_soname)
+     if(_result EQUAL 0 AND _output MATCHES "^@rpath/")
+       set_property(TARGET qrcodegencpp::qrcodegencpp PROPERTY IMPORTED_SONAME "${_output}")
+     endif()
+-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++  elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+     execute_process(
+       COMMAND sh -c "${CMAKE_OBJDUMP} -p '${qrcodegencpp_LIBRARY}' | grep SONAME"
+       OUTPUT_VARIABLE _output
+@@ -110,7 +110,7 @@ else()
+   set(qrcodegencpp_VERSION 0.0.0)
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+   find_library(
+     qrcodegencpp_IMPLIB
+     NAMES qrcodegencpp qrcodegencpp
+@@ -126,9 +126,9 @@ else()
+     DOC "qrcodegencpp location")
+ endif()
+ 
+-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Darwin|Windows")
++if(CMAKE_SYSTEM_NAME MATCHES "Darwin|Windows")
+   set(qrcodegencpp_ERROR_REASON "Ensure that a qrcodegencpp distribution is provided as part of CMAKE_PREFIX_PATH.")
+-elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Linux|FreeBSD")
++elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+   set(qrcodegencpp_ERROR_REASON "Ensure that qrcodegencpp is installed on the system.")
+ endif()
+ 
+diff --git a/cmake/windows/defaults.cmake b/cmake/windows/defaults.cmake
+index ff0dae7..cf1cee7 100644
+--- a/cmake/windows/defaults.cmake
++++ b/cmake/windows/defaults.cmake
+@@ -21,15 +21,5 @@ set(OBS_DATA_PATH "../../${OBS_DATA_DESTINATION}")
+ # Enable find_package targets to become globally available targets
+ set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL TRUE)
+ 
+-include(buildspec)
+ include(cpackconfig)
+ 
+-if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+-  execute_process(
+-    COMMAND
+-      "${CMAKE_COMMAND}" -S ${CMAKE_CURRENT_SOURCE_DIR} -B ${CMAKE_SOURCE_DIR}/build_x86 -A Win32 -G
+-      "${CMAKE_GENERATOR}" -DCMAKE_SYSTEM_VERSION:STRING='${CMAKE_SYSTEM_VERSION}' -DOBS_CMAKE_VERSION:STRING=3.0.0
+-      -DVIRTUALCAM_GUID:STRING=${VIRTUALCAM_GUID} -DCMAKE_MESSAGE_LOG_LEVEL=${CMAKE_MESSAGE_LOG_LEVEL}
+-      -DENABLE_CCACHE=${ENABLE_CCACHE}
+-    RESULT_VARIABLE _process_result COMMAND_ERROR_IS_FATAL ANY)
+-endif()
+diff --git a/cmake/windows/helpers.cmake b/cmake/windows/helpers.cmake
+index a8cb6b4..6f3f97c 100644
+--- a/cmake/windows/helpers.cmake
++++ b/cmake/windows/helpers.cmake
+@@ -195,6 +195,9 @@ function(_target_install_obs target)
+   set(multiValueArgs "")
+   cmake_parse_arguments(PARSE_ARGV 0 _TIO "${options}" "${oneValueArgs}" "${multiValueArgs}")
+ 
++  if(_TIO_32BIT AND NOT EXISTS "${OBS_SOURCE_DIR}/build_x86")
++    return()
++  endif()
+   if(_TIO_32BIT)
+     get_target_property(target_type ${target} TYPE)
+     if(target_type STREQUAL EXECUTABLE)
+diff --git a/libobs-winrt/CMakeLists.txt b/libobs-winrt/CMakeLists.txt
+index fb6b957..0aa1555 100644
+--- a/libobs-winrt/CMakeLists.txt
++++ b/libobs-winrt/CMakeLists.txt
+@@ -28,6 +28,7 @@ target_precompile_headers(
+   <winrt/Windows.System.h>)
+ 
+ target_link_libraries(libobs-winrt PRIVATE OBS::libobs OBS::COMutils Dwmapi windowsapp)
++target_compile_features(libobs-winrt PRIVATE cxx_std_20)
+ 
+ # cmake-format: off
+ set_target_properties_obs(libobs-winrt PROPERTIES FOLDER core)
+diff --git a/libobs/util/util_uint64.h b/libobs/util/util_uint64.h
+index 19a9a07..f247f69 100644
+--- a/libobs/util/util_uint64.h
++++ b/libobs/util/util_uint64.h
+@@ -16,13 +16,30 @@
+ 
+ #pragma once
+ 
+-#if defined(_MSC_VER) && defined(_M_X64)
++#if (defined(_MSC_VER) && defined(_M_X64)) || (defined(__clang__) && defined(_WIN64))
+ #include <intrin.h>
+ #endif
+ 
+ static inline uint64_t util_mul_div64(uint64_t num, uint64_t mul, uint64_t div)
+ {
+-#if defined(_MSC_VER) && defined(_M_X64) && (_MSC_VER >= 1920)
++#if defined(__clang__) && defined(__x86_64__)
++	/* 128-by-64 long division without compiler-rt (__udivti3) */
++	unsigned __int64 high;
++	unsigned __int64 low = _umul128(num, mul, &high);
++	if (high == 0)
++		return low / div;
++	uint64_t q = 0, r = high % div;
++	for (int i = 63; i >= 0; i--) {
++		uint64_t carry = r >> 63;
++		r = (r << 1) | ((low >> i) & 1);
++		q <<= 1;
++		if (carry || r >= div) {
++			r -= div;
++			q |= 1;
++		}
++	}
++	return q;
++#elif defined(_MSC_VER) && defined(_M_X64) && (_MSC_VER >= 1920)
+ 	unsigned __int64 high;
+ 	const unsigned __int64 low = _umul128(num, mul, &high);
+ 	unsigned __int64 rem;
+diff --git a/plugins/CMakeLists.txt b/plugins/CMakeLists.txt
+index 8b653b0..760d8ec 100644
+--- a/plugins/CMakeLists.txt
++++ b/plugins/CMakeLists.txt
+@@ -62,7 +62,7 @@ if(OBS_CMAKE_VERSION VERSION_GREATER_EQUAL 3.0.0)
+   add_obs_plugin(obs-vst PLATFORMS WINDOWS MACOS LINUX WITH_MESSAGE)
+   add_obs_plugin(obs-webrtc)
+ 
+-  check_obs_websocket()
++  # check_obs_websocket() (not needed by live.studio)
+ 
+   add_obs_plugin(obs-x264)
+   add_obs_plugin(oss-audio PLATFORMS FREEBSD OPENBSD)
+diff --git a/plugins/obs-outputs/ftl-sdk b/plugins/obs-outputs/ftl-sdk
+--- a/plugins/obs-outputs/ftl-sdk
++++ b/plugins/obs-outputs/ftl-sdk
+@@ -1 +1 @@
+-Subproject commit d0c8469f66806b5ea738d607f7d2b000af8b1129
++Subproject commit d0c8469f66806b5ea738d607f7d2b000af8b1129-dirty
+diff --git a/plugins/win-capture/get-graphics-offsets/CMakeLists.txt b/plugins/win-capture/get-graphics-offsets/CMakeLists.txt
+index 1e4ee46..52b1a16 100644
+--- a/plugins/win-capture/get-graphics-offsets/CMakeLists.txt
++++ b/plugins/win-capture/get-graphics-offsets/CMakeLists.txt
+@@ -11,7 +11,7 @@ legacy_check()
+ add_executable(get-graphics-offsets)
+ target_link_libraries(get-graphics-offsets PRIVATE _get-graphics-offsets)
+ 
+-include(cmake/32bit.cmake)
++# include(cmake/32bit.cmake) (cross build: 64-bit only)
+ 
+ # cmake-format: off
+ set_target_properties_obs(get-graphics-offsets PROPERTIES FOLDER plugins/win-capture OUTPUT_NAME get-graphics-offsets64 MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+diff --git a/plugins/win-capture/graphics-hook/CMakeLists.txt b/plugins/win-capture/graphics-hook/CMakeLists.txt
+index 91378ba..2db8cb3 100644
+--- a/plugins/win-capture/graphics-hook/CMakeLists.txt
++++ b/plugins/win-capture/graphics-hook/CMakeLists.txt
+@@ -49,7 +49,7 @@ add_library(OBS::graphics-hook ALIAS graphics-hook)
+ 
+ target_link_libraries(graphics-hook PRIVATE _graphics-hook)
+ 
+-include(cmake/32bit.cmake)
++# include(cmake/32bit.cmake) (cross build: 64-bit only)
+ 
+ # cmake-format: off
+ set_target_properties_obs(graphics-hook PROPERTIES FOLDER "plugins/win-capture" OUTPUT_NAME graphics-hook64 MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+diff --git a/plugins/win-capture/inject-helper/CMakeLists.txt b/plugins/win-capture/inject-helper/CMakeLists.txt
+index 6f1c941..1688376 100644
+--- a/plugins/win-capture/inject-helper/CMakeLists.txt
++++ b/plugins/win-capture/inject-helper/CMakeLists.txt
+@@ -15,7 +15,7 @@ legacy_check()
+ add_executable(inject-helper)
+ target_link_libraries(inject-helper PRIVATE _inject-helper)
+ 
+-include(cmake/32bit.cmake)
++# include(cmake/32bit.cmake) (cross build: 64-bit only)
+ 
+ # cmake-format: off
+ set_target_properties_obs(inject-helper PROPERTIES FOLDER plugins/win-capture OUTPUT_NAME inject-helper64 MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+diff --git a/plugins/obs-outputs/ftl-sdk/libftl/gettimeofday/gettimeofday.h b/plugins/obs-outputs/ftl-sdk/libftl/gettimeofday/gettimeofday.h
+index d933d63..8517c9a 100644
+--- a/plugins/obs-outputs/ftl-sdk/libftl/gettimeofday/gettimeofday.h
++++ b/plugins/obs-outputs/ftl-sdk/libftl/gettimeofday/gettimeofday.h
+@@ -8,6 +8,9 @@
+ #endif
+ 
+ #ifdef _WIN32
++#include <winsock2.h>
++#include <time.h>
++struct timezone;
+ int gettimeofday(struct timeval * tp, struct timezone * tzp);
+ #endif
+ int timeval_subtract(struct timeval *result, const struct timeval *end, const struct timeval *start);
