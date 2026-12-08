@@ -66,8 +66,12 @@
 
 ### فيسبوك (Meta)
 
-1. ادخل على <https://developers.facebook.com/apps> واعمل تطبيق جديد.
-2. ضيف المنتج **Facebook Login**، وبإعداداته فعّل **Login from Devices**.
+1. ادخل على <https://developers.facebook.com/apps> واعمل تطبيق جديد، واختار حالتي الاستخدام:
+   - **الوصول إلى واجهة API لفيديو البث المباشر** (Live Video API)
+   - **إدارة كل شيء على صفحتك** (Pages API)
+
+   > لا تختار «تسجيل دخول فيسبوك» لحاله: ما فيه صلاحيات الصفحات، وما بينجمع مع حالة الصفحات بنفس التطبيق.
+2. التطبيق بيجي معه **Facebook Login for Business**. من إعداداته فعّل **Login from Devices** (تسجيل الدخول من الأجهزة) واحفظ.
 3. من **App settings ← Advanced** انسخ الـ **Client token**، ومن **Basic** انسخ الـ **App ID**.
 4. الصلاحيات المطلوبة:
    - `publish_video`
