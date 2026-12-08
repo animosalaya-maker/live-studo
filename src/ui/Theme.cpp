@@ -1,7 +1,11 @@
 #include "Theme.h"
 
+#include "app/Settings.h"
+
 #include <QApplication>
+#include <QDir>
 #include <QFont>
+#include <QFontDatabase>
 #include <QIcon>
 #include <QPainter>
 #include <QPainterPath>
@@ -13,7 +17,7 @@
 
 static const char *kStyle = R"(
 * { outline: 0; }
-QWidget { background: #0d0b07; color: #f3ead3; font-size: 13px; }
+QWidget { background: #0d0b07; color: #f3ead3; font-family: "__FONT__"; font-size: 13px; }
 QMainWindow::separator, QSplitter::handle { background: #0d0b07; }
 QSplitter::handle:horizontal { width: 4px; }
 QSplitter::handle:vertical { height: 4px; }
@@ -114,13 +118,10 @@ void Theme::apply(QApplication &app)
 	p.setColor(QPalette::Link, gold);
 	app.setPalette(p);
 
-	QFont f = app.font();
-#ifdef _WIN32
-	f.setFamily("Segoe UI");
-#endif
-	f.setPointSizeF(10);
-	app.setFont(f);
-	app.setStyleSheet(kStyle);
+	for (const QString &file : QDir(":/fonts").entryList({"*.ttf"}))
+		QFontDatabase::addApplicationFont(":/fonts/" + file);
+
+	applyFont(Settings::get().text("app/font", defaultFont()));
 }
 
 static void drawIcon(QPainter &p, const QString &name, const QColor &c)
@@ -231,4 +232,32 @@ QToolButton *Theme::iconButton(const QString &name, const QString &tooltip)
 	b->setAutoRaise(true);
 	b->setCursor(Qt::PointingHandCursor);
 	return b;
+}
+
+QList<QPair<QString, QString>> Theme::fonts()
+{
+	return {
+		{"Tajawal", QStringLiteral("تجوّل (Tajawal)")},
+		{"Cairo", QStringLiteral("القاهرة (Cairo)")},
+		{"IBM Plex Sans Arabic", QStringLiteral("آي بي إم بلكس (IBM Plex)")},
+		{"Almarai", QStringLiteral("المراعي (Almarai)")},
+		{"Noto Kufi Arabic", QStringLiteral("نوتو كوفي (Noto Kufi)")},
+	};
+}
+
+QString Theme::defaultFont()
+{
+	return "Cairo";
+}
+
+void Theme::applyFont(QString family)
+{
+	if (!QFontDatabase::families().contains(family))
+		family = defaultFont();
+	QFont f(family);
+	f.setPointSizeF(10);
+	f.setHintingPreference(QFont::PreferNoHinting);
+	f.setStyleStrategy(QFont::PreferAntialias);
+	QApplication::setFont(f);
+	qApp->setStyleSheet(QString(kStyle).replace("__FONT__", family));
 }

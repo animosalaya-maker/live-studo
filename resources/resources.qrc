@@ -1,5 +1,15 @@
 <RCC>
   <qresource prefix="/">
     <file>icons/app.png</file>
+    <file>fonts/Almarai-Bold.ttf</file>
+    <file>fonts/Almarai-Regular.ttf</file>
+    <file>fonts/Cairo-Variable.ttf</file>
+    <file>fonts/IBMPlexSansArabic-Bold.ttf</file>
+    <file>fonts/IBMPlexSansArabic-Medium.ttf</file>
+    <file>fonts/IBMPlexSansArabic-Regular.ttf</file>
+    <file>fonts/NotoKufiArabic-Variable.ttf</file>
+    <file>fonts/Tajawal-Bold.ttf</file>
+    <file>fonts/Tajawal-Medium.ttf</file>
+    <file>fonts/Tajawal-Regular.ttf</file>
   </qresource>
 </RCC>

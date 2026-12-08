@@ -168,4 +168,4 @@ installer      Inno Setup script
 
 ### License
 
-GPL-2.0-or-later. It links libobs, which is GPL-2.0.
+GPL-2.0-or-later. It links libobs, which is GPL-2.0. The bundled Arabic fonts (Cairo, Tajawal, IBM Plex Sans Arabic, Almarai, Noto Kufi Arabic) are under the SIL Open Font License 1.1, see `resources/fonts/OFL.txt`.

@@ -23,6 +23,7 @@ public:
 	enum Page { General, Accounts, Stream, Output, Recording, Audio, Video, Hotkeys, Advanced };
 
 	explicit SettingsDialog(QWidget *parent = nullptr);
+	~SettingsDialog() override;
 	void showPage(Page p);
 
 signals:
@@ -47,6 +48,9 @@ private:
 
 	// general
 	QComboBox *m_language;
+	QComboBox *m_font;
+	QString m_originalFont;
+	bool m_saved = false;
 	QCheckBox *m_confirmStart, *m_confirmStop, *m_recordWithStream;
 	// stream
 	QLineEdit *m_title;

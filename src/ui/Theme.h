@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QColor>
+#include <QList>
+#include <QPair>
+#include <QString>
 
 class QApplication;
 class QIcon;
@@ -19,6 +22,13 @@ inline const QColor muted("#9a8f76");
 inline const QColor live("#ff3b3b");
 
 void apply(QApplication &app);
+
+// Bundled Arabic fonts (family name, display name). The choice is stored in
+// Settings "app/font".
+QList<QPair<QString, QString>> fonts();
+QString defaultFont();
+// Switches the whole interface to another font at once.
+void applyFont(QString family);
 
 // Small line icons drawn in code (crisp at any DPI):
 // plus, minus, gear, up, down, edit, dots, speaker, speaker-off, filter, trash.

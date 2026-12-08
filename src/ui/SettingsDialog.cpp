@@ -1,5 +1,6 @@
 #include "SettingsDialog.h"
 
+#include "Theme.h"
 #include "app/Settings.h"
 #include "obs/ObsCore.h"
 #include "obs/OutputManager.h"
@@ -133,6 +134,18 @@ QWidget *SettingsDialog::pageGeneral()
 	auto *form = new QFormLayout(w);
 	m_language = combo({{QStringLiteral("العربية"), "ar-SA"}, {"English", "en-US"}}, s.text("app/language", "ar-SA"));
 	form->addRow(QStringLiteral("لغة أسماء المصادر والفلاتر"), m_language);
+
+	// Interface font, previewed live; Cancel puts the old one back.
+	m_originalFont = s.text("app/font", Theme::defaultFont());
+	m_font = new QComboBox();
+	for (const auto &f : Theme::fonts()) {
+		m_font->addItem(f.second, f.first);
+		m_font->setItemData(m_font->count() - 1, QFont(f.first, 11), Qt::FontRole);
+	}
+	m_font->setCurrentIndex(std::max(0, m_font->findData(m_originalFont)));
+	connect(m_font, qOverload<int>(&QComboBox::activated), this,
+		[this]() { Theme::applyFont(m_font->currentData().toString()); });
+	form->addRow(QStringLiteral("خط الواجهة"), m_font);
 	m_confirmStart = new QCheckBox(QStringLiteral("اسألني قبل ما يبلّش البث"));
 	m_confirmStart->setChecked(s.flag("app/confirm_start", false));
 	m_confirmStop = new QCheckBox(QStringLiteral("اسألني قبل ما يوقف البث"));
@@ -459,9 +472,17 @@ QWidget *SettingsDialog::pageAdvanced()
 
 // ---------------------------------------------------------------- save
 
+SettingsDialog::~SettingsDialog()
+{
+	if (!m_saved && m_font->currentData().toString() != m_originalFont)
+		Theme::applyFont(m_originalFont);
+}
+
 void SettingsDialog::save()
 {
 	Settings &s = Settings::get();
+	m_saved = true;
+	s.setValue("app/font", m_font->currentData());
 	s.setValue("app/language", m_language->currentData());
 	s.setValue("app/confirm_start", m_confirmStart->isChecked());
 	s.setValue("app/confirm_stop", m_confirmStop->isChecked());
