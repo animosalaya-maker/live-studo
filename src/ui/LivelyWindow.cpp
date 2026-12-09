@@ -15,12 +15,32 @@
 #include <QPushButton>
 #include <QToolButton>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QVBoxLayout>
 
 static QCef *s_cef = nullptr;
 static QCefCookieManager *s_cookies = nullptr;
 static QPointer<LivelyWindow> s_window;
 static QString s_webAccount; // the Livey account the built-in browser was logged in with
+
+// Google refuses (or leaves blank and stuck) its sign-in window inside an app's
+// browser, so on the Livey login page the Google button is swapped for one that
+// signs in through the real browser (the app's own Livey sign-in): the page asks
+// the app by setting the title. YouTube linking goes to the real browser too.
+static const char *kPageScript = R"JS((function(){
+if(window.__ls)return;window.__ls=1;
+var ask=function(m){var t=document.title;document.title=m;setTimeout(function(){document.title=t},300)};
+if(location.pathname==='/login'){
+ var s=document.createElement('style');s.textContent='#gbtn{display:none!important}#appG{display:none!important}';document.head.appendChild(s);
+ var g=document.getElementById('gbtn');
+ if(g){var b=document.createElement('button');b.type='button';b.className='btn';b.style.width='100%';
+  b.textContent='🌐 فوت بجوجل من المتصفح';
+  var n=document.createElement('div');n.className='help';n.style.marginTop='6px';
+  b.onclick=function(){ask('LS|signin');n.textContent='⏳ سجّل دخول بالمتصفح اللي انفتح، وارجع لهون…'};
+  g.parentNode.insertBefore(b,g);g.parentNode.insertBefore(n,g)}}
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="/api/connect/youtube"]');
+ if(a){e.preventDefault();ask('LS|open|'+a.href)}},true);
+})();)JS";
 
 static const char *key(LivelyWindow::Section s)
 {
@@ -165,7 +185,8 @@ LivelyWindow::LivelyWindow(QWidget *parent) : QDialog(parent)
 	m_web->allowAllPopups(true); // sign-in pages open in pop-ups
 	v->addWidget(m_web, 1);
 
-	connect(m_web, SIGNAL(titleChanged(QString)), m_title, SLOT(setText(QString)));
+	m_web->setStartupScript(kPageScript);
+	connect(m_web, SIGNAL(titleChanged(QString)), this, SLOT(onTitle(QString)));
 	// remember where the user is, for "add to the stream"
 	connect(m_web, SIGNAL(urlChanged(QString)), this, SLOT(onUrlChanged(QString)));
 
@@ -180,6 +201,67 @@ LivelyWindow::LivelyWindow(QWidget *parent) : QDialog(parent)
 	connect(zoomIn, &QToolButton::clicked, this, [this]() { m_web->zoomPage(1); });
 	connect(zoomOut, &QToolButton::clicked, this, [this]() { m_web->zoomPage(-1); });
 	connect(add, &QPushButton::clicked, this, &LivelyWindow::addCurrentPageToStream);
+}
+
+void LivelyWindow::onUrlChanged(const QString &url)
+{
+	m_currentUrl = url;
+	const QUrl u(url);
+	if (u.host() != QUrl(CloudSync::server()).host() || u.path() != QStringLiteral("/login"))
+		return;
+	// the page wants a login: where to go after it
+	QString next = QUrlQuery(u).queryItemValue(QStringLiteral("next"), QUrl::FullyDecoded);
+	if (!next.startsWith('/') || next.startsWith(QStringLiteral("//")))
+		next = QStringLiteral("/app");
+	m_afterLogin = CloudSync::server() + next;
+	// the app is signed in but the page lost its login: log it in again (once)
+	CloudSync &cloud = CloudSync::get();
+	if (cloud.signedIn() && s_webAccount == cloud.accountKey()) {
+		s_webAccount.clear();
+		load(m_afterLogin);
+	}
+}
+
+void LivelyWindow::onTitle(const QString &title)
+{
+	if (!title.startsWith(QStringLiteral("LS|"))) {
+		m_title->setText(title);
+		return;
+	}
+	if (title == QStringLiteral("LS|signin")) {
+		CloudSync &cloud = CloudSync::get();
+		if (cloud.signedIn()) { // already signed in: just log the page in
+			s_webAccount.clear();
+			load(m_afterLogin.isEmpty() ? CloudSync::server() + "/app" : m_afterLogin);
+			return;
+		}
+		if (cloud.signingIn()) { // already waiting: show the browser page again
+			cloud.signIn();
+			return;
+		}
+		QPointer<LivelyWindow> self(this);
+		auto *once = new QObject(this);
+		connect(&cloud, &CloudSync::accountChanged, once, [self, once]() {
+			CloudSync &c = CloudSync::get();
+			if (c.signingIn())
+				return;
+			once->deleteLater();
+			if (self && c.signedIn()) {
+				s_webAccount.clear();
+				self->load(self->m_afterLogin.isEmpty() ? CloudSync::server() + "/app" : self->m_afterLogin);
+				self->raise();
+				self->activateWindow();
+			}
+		});
+		cloud.signIn();
+		return;
+	}
+	if (title.startsWith(QStringLiteral("LS|open|"))) {
+		// only Livey's own pages go to the real browser
+		const QUrl u(title.mid(8));
+		if (u.scheme() == QStringLiteral("https") && u.host() == QUrl(CloudSync::server()).host())
+			QDesktopServices::openUrl(u);
+	}
 }
 
 void LivelyWindow::show(Section section)

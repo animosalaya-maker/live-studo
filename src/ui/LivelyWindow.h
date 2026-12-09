@@ -27,7 +27,8 @@ public:
 	static void setUrl(Section section, const QString &url);
 
 private slots:
-	void onUrlChanged(const QString &url) { m_currentUrl = url; }
+	void onUrlChanged(const QString &url);
+	void onTitle(const QString &title);
 
 private:
 	explicit LivelyWindow(QWidget *parent);
@@ -39,4 +40,5 @@ private:
 	QCefWidget *m_web = nullptr;
 	QLabel *m_title;
 	QString m_currentUrl;
+	QString m_afterLogin; // the Livey page to go back to once the app has signed in
 };
