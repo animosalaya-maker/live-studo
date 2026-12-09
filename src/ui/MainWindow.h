@@ -62,6 +62,7 @@ private:
 	QLabel *m_brand = nullptr;
 	QWidget *m_livelySpacer = nullptr;
 	QLabel *m_livelyTag = nullptr;
+	QWidget *m_livelyPacks = nullptr;
 	SourcesPanel *m_sources;
 	ControlsPanel *m_controls;
 	QToolButton *m_modeButtons[3];

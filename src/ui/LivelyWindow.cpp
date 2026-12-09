@@ -6,6 +6,8 @@
 #include "app/Settings.h"
 #include "obs/ObsCore.h"
 
+#include <cstring>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -38,6 +40,15 @@ if(location.pathname==='/login'){
   var n=document.createElement('div');n.className='help';n.style.marginTop='6px';
   b.onclick=function(){ask('LS|signin');n.textContent='⏳ سجّل دخول بالمتصفح اللي انفتح، وارجع لهون…'};
   g.parentNode.insertBefore(b,g);g.parentNode.insertBefore(n,g)}}
+if(location.pathname==='/app'&&/^#ls-(editor|add)$/.test(location.hash)){
+ var want=location.hash.slice(4),tries=0;history.replaceState(null,'','/app');
+ var tm=setInterval(function(){tries++;
+  var ready=false;try{ready=typeof go==='function'&&typeof ME!=='undefined'&&!!ME&&typeof ov==='function'}catch(x){}
+  if(!ready){if(tries>60)clearInterval(tm);return}
+  clearInterval(tm);go('editor');
+  if(want==='add'){var s={};try{s=(typeof S!=='undefined'&&S&&S.scene2)||{}}catch(x){}
+   var w=s.W||(typeof EW==='number'?EW:1080),h=s.H||(typeof EH==='number'?EH:1920);ask('LS|add|'+w+'|'+h+'|'+ov('scene2'))}
+ },500)}
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="/api/connect/youtube"]');
  if(a){e.preventDefault();ask('LS|open|'+a.href)}},true);
 })();)JS";
@@ -104,6 +115,12 @@ void LivelyWindow::open(Section section, QWidget *parent)
 	s_window->show(section);
 }
 
+void LivelyWindow::openEditor(QWidget *parent, bool addToStream)
+{
+	// a new query each time: the page loads again (and its script runs) even when it is already open
+	openPath(QStringLiteral("/app?s=%1#ls-%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(addToStream ? "add" : "editor"), parent);
+}
+
 void LivelyWindow::openPath(const QString &path, QWidget *parent)
 {
 	const QString address = CloudSync::server() + path;
@@ -142,6 +159,8 @@ void LivelyWindow::load(const QString &address)
 		QString next = url.path().isEmpty() ? QStringLiteral("/") : url.path();
 		if (url.hasQuery())
 			next += "?" + url.query(QUrl::FullyEncoded);
+		if (url.hasFragment())
+			next += "#" + url.fragment(QUrl::FullyEncoded);
 		const QString login = CloudSync::server() + "/api/studio/web?code=" + code +
 				      "&next=" + QString::fromLatin1(QUrl::toPercentEncoding(next));
 		self->m_web->setURL(login.toStdString());
@@ -304,6 +323,20 @@ void LivelyWindow::addCurrentPageToStream()
 
 void LivelyWindow::addPage(const QString &page, int width, int height)
 {
+	// already in this scene: don't put a second copy on top
+	for (Canvas c : {Canvas::Wide, Canvas::Tall})
+		for (obs_sceneitem_t *it : ObsCore::get().items(c)) {
+			obs_source_t *s = obs_sceneitem_get_source(it);
+			if (strcmp(obs_source_get_unversioned_id(s), "browser_source") != 0)
+				continue;
+			OBSDataAutoRelease st = obs_source_get_settings(s);
+			if (QString::fromUtf8(obs_data_get_string(st, "url")) == page) {
+				QMessageBox::information(this, QStringLiteral("لايفي"),
+							 QStringLiteral("مشهد لايفي موجود أصلاً بالمشهد الحالي (باسم «%1»).")
+								 .arg(QString::fromUtf8(obs_source_get_name(s))));
+				return;
+			}
+		}
 	OBSDataAutoRelease settings = obs_data_create();
 	obs_data_set_string(settings, "url", page.toUtf8().constData());
 	obs_data_set_int(settings, "width", width);

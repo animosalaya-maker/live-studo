@@ -19,6 +19,9 @@ public:
 	static void open(Section section, QWidget *parent);
 	// Opens a page of the Livey site, e.g. "/scenes".
 	static void openPath(const QString &path, QWidget *parent);
+	// The Livey scene editor inside the app; with addToStream the scene is also put
+	// in the current scene, once the page knows the account.
+	static void openEditor(QWidget *parent, bool addToStream);
 
 	static QString url(Section section);
 	// The built-in browser (obs-browser), started on first use; nullptr when the

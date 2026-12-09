@@ -550,19 +550,25 @@ QWidget *MainWindow::buildLivelyBar(QWidget *parent)
 	tag->setObjectName("livelyTag");
 	h->addWidget(tag);
 	m_livelyTag = tag;
-	const QPair<QString, LivelyWindow::Section> items[] = {
-		{QStringLiteral("المشاهد"), LivelyWindow::Scenes},
-		{QStringLiteral("الباكجات"), LivelyWindow::Packages},
-	};
-	for (const auto &it : items) {
-		auto *b = new QToolButton();
-		b->setObjectName("seg");
-		b->setText(it.first);
-		b->setToolTip(QStringLiteral("افتح موقع لايفي جوّا التطبيق"));
-		const LivelyWindow::Section sec = it.second;
-		connect(b, &QToolButton::clicked, this, [this, sec]() { LivelyWindow::open(sec, this); });
-		h->addWidget(b);
-	}
+	auto *edit = new QToolButton();
+	edit->setObjectName("seg");
+	edit->setText(QStringLiteral("عدّل مشهدي"));
+	edit->setToolTip(QStringLiteral("بيفتح محرّر مشهد لايفي جوّا البرنامج"));
+	connect(edit, &QToolButton::clicked, this, [this]() { LivelyWindow::openEditor(this, false); });
+	h->addWidget(edit);
+	auto *add = new QToolButton();
+	add->setObjectName("seg");
+	add->setText(QStringLiteral("أضف للبث"));
+	add->setToolTip(QStringLiteral("بيحط مشهدك اللي عملته بلايفي بالمشهد الحالي، فوق كل شي"));
+	connect(add, &QToolButton::clicked, this, [this]() { LivelyWindow::openEditor(this, true); });
+	h->addWidget(add);
+	auto *packs = new QToolButton();
+	packs->setObjectName("seg");
+	packs->setText(QStringLiteral("الباكجات"));
+	packs->setToolTip(QStringLiteral("افتح موقع لايفي جوّا التطبيق"));
+	connect(packs, &QToolButton::clicked, this, [this]() { LivelyWindow::open(LivelyWindow::Packages, this); });
+	h->addWidget(packs);
+	m_livelyPacks = packs;
 	return bar;
 }
 
@@ -571,6 +577,7 @@ void MainWindow::placeLivelyBar()
 	QWidget *top = menuWidget();
 	// narrow window: drop the «لايفي» word first, so the 16:9 / 9:16 switch never gets squeezed
 	m_livelyTag->setVisible(top->width() >= 1280);
+	m_livelyPacks->setVisible(top->width() >= 1180); // the packages also open from the site itself
 	m_brand->setVisible(top->width() >= 1200); // then the app name, at the smallest sizes
 	// physical left edge of the bar if it were centred, minus what is already left of it
 	const int want = (top->width() - m_lively->width()) / 2;
