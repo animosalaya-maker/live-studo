@@ -3,6 +3,9 @@
 #include "Platform.h"
 
 #include <QList>
+#include <QSet>
+
+class QTimer;
 
 // Facebook Live via "Login for Devices" (no app secret in the app) and the
 // Graph API live_videos edge. Streams to the user's profile or to a Page.
@@ -32,6 +35,12 @@ public:
 	void prepareStream(const StreamInfo &info) override;
 	void finishStream() override;
 
+	int chatCaps() const override;
+	QString chatLimit() const override;
+	void sendChat(const QString &text, const ChatMessage &replyTo) override;
+	void deleteChat(const ChatMessage &m) override;
+	void banChat(const ChatMessage &m, int seconds) override;
+
 	QList<Target> targets() const;
 	QString target() const { return setting("target", "me"); }
 	void setTarget(const QString &id) { setSetting("target", id); }
@@ -40,7 +49,14 @@ private:
 	QString appToken() const;
 	QString tokenFor(const QString &targetId) const;
 	void loadPages(const QString &userToken);
+	void startChat();
+	void stopChat();
+	void pollChat();
 	DevicePoller *m_poller = nullptr;
 	QString m_liveId;
 	QString m_liveToken;
+	QString m_livePage; // the Page the stream went to ("" = the personal profile)
+	QTimer *m_chatTimer = nullptr;
+	QSet<QString> m_seen;
+	int m_chatFails = 0;
 };

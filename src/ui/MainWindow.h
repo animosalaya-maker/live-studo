@@ -5,6 +5,7 @@
 #include <QList>
 #include <QMainWindow>
 
+class ChatPanel;
 class ControlsPanel;
 class PreviewWidget;
 class QLabel;
@@ -35,6 +36,7 @@ private:
 	QWidget *buildCanvasBar();
 	void resetLayout();
 	QWidget *buildPlatformsPanel();
+	QWidget *buildRightTabs();
 	QWidget *buildLivelyBar(QWidget *parent);
 	void placeLivelyBar();
 	void applyCanvasMode(CanvasMode m);
@@ -54,7 +56,8 @@ private:
 	QSplitter *m_panels; // bottom: mixer, transitions
 	QSplitter *m_main;   // left column, preview, right column
 	QSplitter *m_left;   // scenes, sources
-	QSplitter *m_right;  // controls, platforms
+	QSplitter *m_right;  // controls, then platforms | comments
+	ChatPanel *m_chat;
 	QWidget *m_lively = nullptr;
 	QLabel *m_brand = nullptr;
 	QWidget *m_livelySpacer = nullptr;

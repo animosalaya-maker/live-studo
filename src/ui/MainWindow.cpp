@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 
+#include "ChatPanel.h"
 #include "ControlsPanel.h"
 #include "MixerPanel.h"
 #include "PreviewWidget.h"
@@ -29,6 +30,7 @@
 #include <QShortcut>
 #include "GripSplitter.h"
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QTimer>
 #include <algorithm>
@@ -82,7 +84,7 @@ MainWindow::MainWindow()
 
 	m_right = new GripSplitter(Qt::Vertical);
 	m_right->addWidget(rtl(m_controls));
-	m_right->addWidget(rtl(buildPlatformsPanel()));
+	m_right->addWidget(rtl(buildRightTabs()));
 	m_right->setChildrenCollapsible(false);
 
 	m_main = new GripSplitter(Qt::Horizontal);
@@ -378,13 +380,92 @@ void MainWindow::resetLayout()
 	const int bottom = std::max(170, h * 27 / 100);
 	m_vsplit->setSizes({h - bottom, bottom});
 	const int w = m_main->width();
-	const int side = 250, right = 220;
+	const int side = 250, right = 260;
 	m_main->setSizes({side, w - side - right, right});
 	m_panels->setSizes({m_panels->width() - right, right});
 	const int lh = m_left->height();
 	m_left->setSizes({lh / 2, lh - lh / 2});
 	const int rh = m_right->height();
-	m_right->setSizes({rh * 62 / 100, rh - rh * 62 / 100});
+	m_right->setSizes({rh * 40 / 100, rh - rh * 40 / 100});
+}
+
+// «المنصات | التعليقات»: two tabs under the controls. The comments come
+// forward by themselves when a stream starts that can show them.
+QWidget *MainWindow::buildRightTabs()
+{
+	auto *box = new QWidget();
+	auto *v = new QVBoxLayout(box);
+	v->setContentsMargins(0, 0, 0, 0);
+	v->setSpacing(6);
+	auto *seg = new QWidget();
+	seg->setObjectName("segBar");
+	seg->setAttribute(Qt::WA_StyledBackground);
+	auto *sh = new QHBoxLayout(seg);
+	sh->setContentsMargins(4, 4, 4, 4);
+	sh->setSpacing(4);
+	auto *platformsTab = new QToolButton();
+	auto *chatTab = new QToolButton();
+	for (QToolButton *b : {platformsTab, chatTab}) {
+		b->setObjectName("seg");
+		b->setCheckable(true);
+		b->setAutoExclusive(true);
+		b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+		sh->addWidget(b);
+	}
+	platformsTab->setText(QStringLiteral("المنصات"));
+	chatTab->setText(QStringLiteral("التعليقات"));
+	v->addWidget(seg);
+
+	auto *stack = new QStackedWidget();
+	QWidget *platforms = buildPlatformsPanel();
+	m_chat = new ChatPanel();
+	stack->addWidget(platforms);
+	stack->addWidget(m_chat);
+	v->addWidget(stack, 1);
+
+	auto showChat = [this, stack, chatTab, platformsTab]() {
+		if (m_chat->isWindow()) { // popped out: bring its window up, the column keeps the platforms
+			platformsTab->setChecked(true);
+			m_chat->raise();
+			m_chat->activateWindow();
+		} else {
+			chatTab->setChecked(true);
+			stack->setCurrentWidget(m_chat);
+		}
+	};
+	const bool chatFirst = Settings::get().text("view/right_tab") == "chat";
+	(chatFirst ? chatTab : platformsTab)->setChecked(true);
+	stack->setCurrentWidget(chatFirst ? m_chat : platforms);
+	connect(platformsTab, &QToolButton::clicked, this, [stack, platforms]() {
+		stack->setCurrentWidget(platforms);
+		Settings::get().setValue("view/right_tab", "platforms");
+	});
+	connect(chatTab, &QToolButton::clicked, this, [showChat]() {
+		showChat();
+		Settings::get().setValue("view/right_tab", "chat");
+	});
+	connect(m_chat, &ChatPanel::docked, this, [stack, chatTab, this]() {
+		stack->setCurrentWidget(m_chat);
+		chatTab->setChecked(true);
+	});
+	connect(m_chat, &ChatPanel::poppedOut, this, [stack, platforms, platformsTab]() {
+		stack->setCurrentWidget(platforms);
+		platformsTab->setChecked(true);
+	});
+	connect(m_chat, &ChatPanel::unreadChanged, chatTab, [chatTab](int n) {
+		chatTab->setText(n > 0 ? QStringLiteral("التعليقات (%1)").arg(n > 99 ? QStringLiteral("99+") : QString::number(n))
+				       : QStringLiteral("التعليقات"));
+	});
+	connect(&OutputManager::get(), &OutputManager::streamingChanged, this, [this, showChat](bool on) {
+		if (!on || m_chat->isWindow())
+			return;
+		for (Platform *p : PlatformRegistry::get().active())
+			if (p->chatCaps() & ChatRead) {
+				showChat();
+				return;
+			}
+	});
+	return box;
 }
 
 // «المنصات»: every destination and whether the next stream goes there.
@@ -395,9 +476,6 @@ QWidget *MainWindow::buildPlatformsPanel()
 	auto *v = new QVBoxLayout(panel);
 	v->setContentsMargins(10, 8, 10, 8);
 	v->setSpacing(5);
-	auto *title = new QLabel(QStringLiteral("المنصات"));
-	title->setObjectName("panelTitle");
-	v->addWidget(title);
 	auto *rows = new QVBoxLayout();
 	rows->setSpacing(4);
 	v->addLayout(rows);
@@ -761,6 +839,7 @@ void MainWindow::closeEvent(QCloseEvent *e)
 	s.setValue("window/s3_vsplit", m_vsplit->saveState());
 	s.setValue("window/s3_main", m_main->saveState());
 	s.setValue("window/s3_left", m_left->saveState());
+	m_chat->dockBack();
 	s.setValue("window/s3_right", m_right->saveState());
 	s.setValue("window/s3_bottom", m_panels->saveState());
 	s.sync();

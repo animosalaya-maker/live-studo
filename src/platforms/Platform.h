@@ -4,6 +4,7 @@
 #include "obs/ObsCore.h"
 
 #include <QColor>
+#include <QDateTime>
 #include <QObject>
 #include <QString>
 
@@ -20,6 +21,28 @@ struct StreamInfo {
 	QString title;
 	QString description;
 	QString privacy; // youtube: public | unlisted | private
+};
+
+// One comment from a live stream's chat.
+struct ChatMessage {
+	QString platform; // Platform::id()
+	QString id;       // the platform's message id (to delete or reply to it)
+	QString authorId; // the platform's user id (to ban)
+	QString author;
+	QString text;
+	QDateTime time;
+	bool owner = false; // the streamer's own channel
+	bool mod = false;   // a moderator of the chat
+};
+
+// What a platform's chat can do from the app (Platform::chatCaps()).
+enum ChatCap {
+	ChatRead = 1,
+	ChatSend = 2,
+	ChatReply = 4,   // answer one comment (else the reply is sent as "@name ...")
+	ChatDelete = 8,
+	ChatBan = 16,
+	ChatTimeout = 32 // ban for a while
 };
 
 enum class LinkMethod {
@@ -61,6 +84,22 @@ public:
 	// Platforms sharing a canvas share one encoder, so the lowest limit wins.
 	virtual int maxVideoKbps() const { return 0; }
 
+	// Live chat of the broadcast the app started: comments come in with
+	// chatMessage() while the stream runs (started on prepared, stopped in
+	// finishStream()). Results and errors of the actions come back as chatNotice().
+	virtual int chatCaps() const { return 0; }
+	// Why the chat cannot be read here (shown in the comments panel), if so.
+	virtual QString chatLimit() const { return QStringLiteral("التعليقات من هالمنصة ما بتوصل للبرنامج."); }
+	bool chatActive() const { return m_chatActive; }
+	virtual void sendChat(const QString &text, const ChatMessage &replyTo) {}
+	virtual void deleteChat(const ChatMessage &m) {}
+	// seconds = 0: for good
+	virtual void banChat(const ChatMessage &m, int seconds) {}
+
+	// The API address; LS_API_MOCK=http://127.0.0.1:port points every platform
+	// at a local test server instead (used by the automated tests).
+	static QString apiBase(const QString &real, const QString &mockPrefix);
+
 	// Per-destination choices, stored in Settings.
 	bool enabled() const;
 	void setEnabled(bool on);
@@ -75,6 +114,12 @@ signals:
 	void prepared(const StreamEndpoint &endpoint);
 	void prepareFailed(const QString &message);
 
+	void chatMessage(const ChatMessage &m);
+	// A message (id) or everything one user wrote (authorId) was taken down.
+	void chatRemoved(const QString &id, const QString &authorId);
+	void chatStateChanged();
+	void chatNotice(const QString &text, bool error);
+
 protected:
 	// Token helpers for OAuth platforms.
 	TokenSet loadTokens() const;
@@ -82,4 +127,8 @@ protected:
 	void clearTokens();
 	QString setting(const QString &name, const QString &def = {}) const;
 	void setSetting(const QString &name, const QString &value);
+	void setChatActive(bool on);
+
+private:
+	bool m_chatActive = false;
 };

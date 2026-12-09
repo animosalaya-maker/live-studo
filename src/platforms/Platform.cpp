@@ -48,3 +48,17 @@ void Platform::setSetting(const QString &name, const QString &value)
 {
 	Settings::get().setValue("acc/" + id() + "/" + name, value);
 }
+
+void Platform::setChatActive(bool on)
+{
+	if (m_chatActive == on)
+		return;
+	m_chatActive = on;
+	emit chatStateChanged();
+}
+
+QString Platform::apiBase(const QString &real, const QString &mockPrefix)
+{
+	static const QString mock = qEnvironmentVariable("LS_API_MOCK");
+	return mock.isEmpty() ? real : mock + mockPrefix;
+}

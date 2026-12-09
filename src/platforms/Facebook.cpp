@@ -5,9 +5,18 @@
 
 #include <QDesktopServices>
 #include <QJsonArray>
+#include <QTimer>
+#include <algorithm>
 
-static const char *kGraph = "https://graph.facebook.com/v21.0/";
-static const char *kScopes = "public_profile,publish_video,pages_show_list,pages_read_engagement,pages_manage_posts";
+static QString graph()
+{
+	static const QString base = Platform::apiBase("https://graph.facebook.com/v21.0/", "/graph/");
+	return base;
+}
+#define kGraph graph()
+// pages_read_user_content + pages_manage_engagement: read, answer and remove comments on a Page's live video
+static const char *kScopes = "public_profile,publish_video,pages_show_list,pages_read_engagement,pages_manage_posts,"
+			     "pages_read_user_content,pages_manage_engagement";
 
 bool Facebook::configured() const
 {
@@ -155,6 +164,7 @@ void Facebook::prepareStream(const StreamInfo &info)
 			      }
 			      m_liveId = b["id"].toString();
 			      m_liveToken = token;
+			      m_livePage = target() == "me" ? QString() : target();
 			      QString url = b["secure_stream_url"].toString();
 			      if (url.isEmpty())
 				      url = b["stream_url"].toString();
@@ -164,11 +174,13 @@ void Facebook::prepareStream(const StreamInfo &info)
 				      return;
 			      }
 			      emit prepared({url.left(slash + 1), url.mid(slash + 1)});
+			      startChat();
 		      });
 }
 
 void Facebook::finishStream()
 {
+	stopChat();
 	if (m_liveId.isEmpty())
 		return;
 	QUrlQuery form;
@@ -177,4 +189,139 @@ void Facebook::finishStream()
 	Net::postForm(QUrl(QString(kGraph) + m_liveId), form, {}, [](bool, int, const QJsonObject &, const QString &) {});
 	m_liveId.clear();
 	m_liveToken.clear();
+}
+
+// ---------------------------------------------------------------- live chat
+// Comments on the live video, read every 4 s. Facebook only lets apps read and
+// moderate them on Pages, not on personal profiles.
+
+int Facebook::chatCaps() const
+{
+	if (target() == "me")
+		return 0;
+	return ChatRead | ChatSend | ChatReply | ChatDelete | ChatBan;
+}
+
+QString Facebook::chatLimit() const
+{
+	return QStringLiteral("تعليقات فيسبوك بتوصل للبرنامج لما تبث على صفحة، مش على الحساب الشخصي.");
+}
+
+void Facebook::startChat()
+{
+	stopChat();
+	if (m_livePage.isEmpty())
+		return;
+	m_seen.clear();
+	m_chatFails = 0;
+	if (!m_chatTimer) {
+		m_chatTimer = new QTimer(this);
+		m_chatTimer->setSingleShot(true);
+		connect(m_chatTimer, &QTimer::timeout, this, &Facebook::pollChat);
+	}
+	setChatActive(true);
+	m_chatTimer->start(2000);
+}
+
+void Facebook::stopChat()
+{
+	if (m_chatTimer)
+		m_chatTimer->stop();
+	setChatActive(false);
+}
+
+void Facebook::pollChat()
+{
+	const QString live = m_liveId;
+	if (live.isEmpty() || !chatActive())
+		return;
+	const QString url = kGraph + live +
+			    "/comments?order=reverse_chronological&filter=stream&live_filter=no_filter&limit=50"
+			    "&fields=id,message,created_time,from%7Bid,name%7D&access_token=" +
+			    m_liveToken;
+	Net::getJson(QUrl(url), {}, [this, live](bool ok, int, const QJsonObject &b, const QString &err) {
+		if (live != m_liveId || !chatActive())
+			return;
+		if (!ok) {
+			if (++m_chatFails == 3)
+				emit chatNotice(QStringLiteral("فيسبوك: ما قدرنا نقرا التعليقات (%1)").arg(err), true);
+			m_chatTimer->start(10000);
+			return;
+		}
+		m_chatFails = 0;
+		QJsonArray data = b["data"].toArray();
+		for (int i = data.size() - 1; i >= 0; i--) { // oldest first
+			const QJsonObject c = data[i].toObject();
+			const QString cid = c["id"].toString();
+			if (cid.isEmpty() || m_seen.contains(cid))
+				continue;
+			m_seen.insert(cid);
+			ChatMessage m;
+			m.platform = id();
+			m.id = cid;
+			const QJsonObject from = c["from"].toObject();
+			m.authorId = from["id"].toString();
+			m.author = from["name"].toString();
+			if (m.author.isEmpty())
+				m.author = QStringLiteral("مستخدم فيسبوك");
+			m.text = c["message"].toString();
+			QString when = c["created_time"].toString(); // 2024-05-01T12:00:00+0000
+			if (when.size() > 5 && (when[when.size() - 5] == '+' || when[when.size() - 5] == '-'))
+				when.insert(when.size() - 2, ':');
+			m.time = QDateTime::fromString(when, Qt::ISODate);
+			if (!m.time.isValid())
+				m.time = QDateTime::currentDateTime();
+			m.owner = !m.authorId.isEmpty() && m.authorId == m_livePage;
+			if (!m.text.isEmpty())
+				emit chatMessage(m);
+		}
+		m_chatTimer->start(4000);
+	});
+}
+
+void Facebook::sendChat(const QString &text, const ChatMessage &replyTo)
+{
+	if (m_liveId.isEmpty())
+		return;
+	QUrlQuery form;
+	form.addQueryItem("message", text.left(8000));
+	form.addQueryItem("access_token", m_liveToken);
+	const QString on = replyTo.id.isEmpty() ? m_liveId : replyTo.id;
+	Net::postForm(QUrl(kGraph + on + "/comments"), form, {}, [this](bool ok, int, const QJsonObject &, const QString &err) {
+		if (!ok)
+			emit chatNotice(QStringLiteral("فيسبوك: ما انبعت الرد (%1)").arg(err), true);
+		else if (m_chatTimer && m_chatTimer->isActive())
+			m_chatTimer->start(1000);
+	});
+}
+
+void Facebook::deleteChat(const ChatMessage &m)
+{
+	Net::sendJson("DELETE", QUrl(kGraph + m.id + "?access_token=" + m_liveToken), {}, {},
+		      [this, m](bool ok, int, const QJsonObject &, const QString &err) {
+			      if (!ok) {
+				      emit chatNotice(QStringLiteral("فيسبوك: ما انحذف التعليق (%1)").arg(err), true);
+				      return;
+			      }
+			      emit chatRemoved(m.id, {});
+		      });
+}
+
+void Facebook::banChat(const ChatMessage &m, int)
+{
+	if (m_livePage.isEmpty() || m.authorId.isEmpty()) {
+		emit chatNotice(QStringLiteral("فيسبوك ما بيعطي اسم هالشخص، فما فينا نحظره من هون. فيك تحذف تعليقه."), true);
+		return;
+	}
+	QUrlQuery form;
+	form.addQueryItem("user", m.authorId);
+	form.addQueryItem("access_token", m_liveToken);
+	Net::postForm(QUrl(kGraph + m_livePage + "/blocked"), form, {}, [this, m](bool ok, int, const QJsonObject &, const QString &err) {
+		if (!ok) {
+			emit chatNotice(QStringLiteral("فيسبوك: ما انحظر %1 (%2)").arg(m.author, err), true);
+			return;
+		}
+		emit chatRemoved({}, m.authorId);
+		emit chatNotice(QStringLiteral("فيسبوك: انحظر %1 من الصفحة.").arg(m.author), false);
+	});
 }

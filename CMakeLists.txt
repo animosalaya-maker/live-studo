@@ -61,6 +61,8 @@ set(LS_SOURCES
   src/ui/MixerPanel.h
   src/ui/TransitionsPanel.cpp
   src/ui/TransitionsPanel.h
+  src/ui/ChatPanel.cpp
+  src/ui/ChatPanel.h
   src/ui/ControlsPanel.cpp
   src/ui/ControlsPanel.h
   src/ui/PropertiesView.cpp
