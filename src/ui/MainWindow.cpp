@@ -189,6 +189,14 @@ MainWindow::MainWindow()
 	auto *autosave = new QTimer(this);
 	connect(autosave, &QTimer::timeout, this, []() { ObsCore::get().saveCollection(); });
 	autosave->start(30000);
+	// and soon after scenes or sources are added, removed or renamed (saved on the Livey account too)
+	auto *soonSave = new QTimer(this);
+	soonSave->setSingleShot(true);
+	soonSave->setInterval(2000);
+	connect(soonSave, &QTimer::timeout, this, []() { ObsCore::get().saveCollection(); });
+	ObsCore &core = ObsCore::get();
+	for (auto sig : {&ObsCore::scenesChanged, &ObsCore::sourcesChanged, &ObsCore::audioSourcesChanged})
+		connect(&core, sig, soonSave, qOverload<>(&QTimer::start));
 
 	setupHotkeys();
 	applyCanvasMode(ObsCore::get().canvasMode());
@@ -645,7 +653,7 @@ void MainWindow::updateStatus()
 {
 	OutputManager &out = OutputManager::get();
 
-	QStringList chips;
+	QStringList chips, compact, details;
 	double kbps = 0;
 	int dropped = 0, total = 0;
 	for (const OutputManager::DestStatus &d : out.destinations()) {
@@ -671,13 +679,20 @@ void MainWindow::updateStatus()
 		default:
 			break;
 		}
+		const QString shape = d.canvas == Canvas::Tall ? "9:16" : "16:9";
 		chips << QStringLiteral("<span style='color:%1'>●</span> %2 <span style='color:%5'>(%3 · %4)</span>")
-				 .arg(color, d.name, d.canvas == Canvas::Tall ? "9:16" : "16:9", state, Theme::current().disabled.name());
+				 .arg(color, d.name, shape, state, Theme::current().disabled.name());
+		// many platforms at once: name + coloured dot only (the full line is in the tooltip)
+		compact << QStringLiteral("<span style='color:%1'>●</span> %2").arg(color, d.name);
+		details << QStringLiteral("%1: %2 · %3").arg(d.name, shape, state);
 		kbps += d.kbps;
 		dropped += d.droppedFrames;
 		total += d.totalFrames;
 	}
-	m_destLabel->setText(chips.isEmpty() ? QStringLiteral("ما في منصات مفعّلة — الحسابات ← ربط المنصات") : chips.join("   "));
+	m_destLabel->setText(chips.isEmpty()     ? QStringLiteral("ما في منصات مفعّلة — الحسابات ← ربط المنصات")
+			     : chips.size() > 2 ? compact.join("   ")
+						: chips.join("   "));
+	m_destLabel->setToolTip(details.join("\n"));
 
 	const bool live = out.streaming();
 	m_liveBadge->setText(live ? QStringLiteral("<span style='background:#ff3b3b;color:white;padding:3px 10px;border-radius:4px;"
