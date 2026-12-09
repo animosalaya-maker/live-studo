@@ -18,6 +18,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QTimer>
 #include <memory>
@@ -296,6 +297,23 @@ static QJsonValue swapFilesOut(const QJsonValue &v, QJsonObject &files, QStringL
 	const QString s = v.toString();
 	if (s.size() < 4 || !QDir::isAbsolutePath(s))
 		return v;
+	// a file that came from the account (cloud-files/<sha>/<name>): keep its reference even if
+	// it is missing on this PC, so a broken copy here never spoils the one on the account
+	const QString cached = QDir::cleanPath(cacheDir()) + "/";
+	if (QDir::cleanPath(s).startsWith(cached)) {
+		const QString rest = QDir::cleanPath(s).mid(cached.size());
+		const QString sha = rest.section('/', 0, 0), name = rest.section('/', 1);
+		static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
+		if (hex.match(sha).hasMatch() && !name.isEmpty() && !name.contains('/')) {
+			const QFileInfo got(s);
+			if (!files.contains(sha)) {
+				files.insert(sha, QJsonObject{{"name", name}, {"size", got.isFile() ? got.size() : 0}});
+				if (got.isFile())
+					paths << sha + "\n" + s; // already on the account unless it changed: HEAD says
+			}
+			return QString(kCloudPrefix) + sha + "/" + name;
+		}
+	}
 	const QFileInfo fi(s);
 	if (!fi.isFile() || fi.size() <= 0 || fi.size() > kFileMax)
 		return v;
@@ -330,7 +348,15 @@ static QJsonValue swapFilesIn(const QJsonValue &v)
 	const int slash = rest.indexOf('/');
 	if (slash != 64)
 		return v;
-	return cacheDir() + "/" + rest.left(64) + "/" + QFileInfo(rest.mid(65)).fileName();
+	const QString dir = cacheDir() + "/" + rest.left(64);
+	const QString path = dir + "/" + QFileInfo(rest.mid(65)).fileName();
+	// the same file under another name (it is downloaded once, by content): give it this name too
+	if (!QFileInfo(path).isFile()) {
+		const QFileInfoList have = QDir(dir).entryInfoList(QDir::Files);
+		if (!have.isEmpty())
+			QFile::copy(have.first().absoluteFilePath(), path);
+	}
+	return path;
 }
 
 QJsonObject CloudSync::buildProfile(QStringList &files, QByteArray *hash) const
@@ -534,6 +560,11 @@ void CloudSync::downloadFiles(QStringList shas, const QJsonObject &profile, std:
 	connect(r, &QNetworkReply::finished, this, [=]() {
 		r->deleteLater();
 		out->write(r->readAll());
+		if (status(r) == 404) { // not on the account (lost somewhere): the rest still comes back
+			out->cancelWriting();
+			downloadFiles(shas, profile, done);
+			return;
+		}
 		if (status(r) != 200 || !out->commit()) {
 			out->cancelWriting();
 			done(false);

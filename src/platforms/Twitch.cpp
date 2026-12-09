@@ -46,8 +46,10 @@ void Twitch::link(QWidget *)
 			      emit linkProgress(QStringLiteral("انفتح المتصفح. إذا طلب رمز، اكتب: %1").arg(d["user_code"].toString()));
 			      QDesktopServices::openUrl(QUrl(d["verification_uri"].toString()));
 
-			      if (m_poller)
+			      if (m_poller) {
+				      m_poller->stop();
 				      m_poller->deleteLater();
+			      }
 			      m_poller = new DevicePoller(d["interval"].toInt(5), d["expires_in"].toInt(1800), [this, deviceCode](auto done) {
 				      QUrlQuery f;
 				      f.addQueryItem("client_id", LS_TWITCH_CLIENT_ID);
@@ -57,7 +59,7 @@ void Twitch::link(QWidget *)
 				      Net::postForm(QUrl("https://id.twitch.tv/oauth2/token"), f, {},
 						    [this, done](bool ok2, int, const QJsonObject &b, const QString &err2) {
 							    if (!ok2) {
-								    if (err2.contains("pending")) {
+								    if (err2.contains("pending") || err2.contains("slow")) { // keep asking
 									    done(false);
 									    return;
 								    }
@@ -142,7 +144,8 @@ void Twitch::prepareStream(const StreamInfo &info)
 			     [this](bool ok, int, const QJsonObject &b, const QString &err) {
 				     const QJsonArray data = b["data"].toArray();
 				     if (!ok || data.isEmpty()) {
-					     emit prepareFailed(QStringLiteral("تويتش: ") + err);
+					     emit prepareFailed(QStringLiteral("تويتش: ") +
+								(err.isEmpty() ? QStringLiteral("ما رجّع مفتاح البث، سجّل دخول من جديد.") : err));
 					     return;
 				     }
 				     emit prepared({"rtmp://live.twitch.tv/app", data[0].toObject()["stream_key"].toString()});

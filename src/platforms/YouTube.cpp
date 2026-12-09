@@ -109,8 +109,11 @@ void YouTube::withToken(std::function<void(const QString &)> ok)
 void YouTube::prepareStream(const StreamInfo &info)
 {
 	withToken([this, info](const QString &token) {
-		QJsonObject snippet{{"title", info.title.isEmpty() ? QStringLiteral("بث مباشر") : info.title.left(100)},
-				    {"description", info.description.left(5000)},
+		// YouTube refuses titles and descriptions that contain < or >
+		auto clean = [](QString t) { return t.remove('<').remove('>').trimmed(); };
+		const QString title = clean(info.title);
+		QJsonObject snippet{{"title", title.isEmpty() ? QStringLiteral("بث مباشر") : title.left(100)},
+				    {"description", clean(info.description).left(5000)},
 				    {"scheduledStartTime", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)}};
 		QJsonObject status{{"privacyStatus", info.privacy.isEmpty() ? "public" : info.privacy},
 				   {"selfDeclaredMadeForKids", false}};
@@ -124,6 +127,12 @@ void YouTube::prepareStream(const StreamInfo &info)
 					      return;
 				      }
 				      m_broadcastId = b["id"].toString();
+				      // a later step failed: take the empty broadcast off the channel again
+				      auto drop = [this, token](const QString &id, const QString &why) {
+					      Net::sendJson("DELETE", QUrl(QString(kApi) + "liveBroadcasts?id=" + id), {}, auth(token),
+							    [](bool, int, const QJsonObject &, const QString &) {});
+					      emit prepareFailed(QStringLiteral("يوتيوب: ") + why);
+				      };
 				      QJsonObject stream{
 					      {"snippet", QJsonObject{{"title", "live.studio"}}},
 					      {"cdn", QJsonObject{{"frameRate", "variable"},
@@ -132,9 +141,9 @@ void YouTube::prepareStream(const StreamInfo &info)
 					      {"contentDetails", QJsonObject{{"isReusable", false}}}};
 				      Net::sendJson(
 					      "POST", QUrl(QString(kApi) + "liveStreams?part=snippet,cdn,contentDetails"), stream,
-					      auth(token), [this, token](bool ok2, int, const QJsonObject &s, const QString &err2) {
+					      auth(token), [this, token, drop](bool ok2, int, const QJsonObject &s, const QString &err2) {
 						      if (!ok2) {
-							      emit prepareFailed(QStringLiteral("يوتيوب: ") + err2);
+							      drop(m_broadcastId, err2);
 							      return;
 						      }
 						      const QJsonObject ingest = s["cdn"].toObject()["ingestionInfo"].toObject();
@@ -146,9 +155,9 @@ void YouTube::prepareStream(const StreamInfo &info)
 						      const QString bind = QString(kApi) + "liveBroadcasts/bind?part=id&id=" +
 									   m_broadcastId + "&streamId=" + s["id"].toString();
 						      Net::sendJson("POST", QUrl(bind), {}, auth(token),
-								    [this, ep](bool ok3, int, const QJsonObject &, const QString &err3) {
+								    [this, ep, drop](bool ok3, int, const QJsonObject &, const QString &err3) {
 									    if (!ok3)
-										    emit prepareFailed(QStringLiteral("يوتيوب: ") + err3);
+										    drop(m_broadcastId, err3);
 									    else
 										    emit prepared(ep);
 								    });

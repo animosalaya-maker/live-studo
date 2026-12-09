@@ -21,7 +21,9 @@ QString Facebook::appToken() const
 
 bool Facebook::isLinked() const
 {
-	return loadTokens().valid();
+	// Facebook has no refresh token: once the login runs out, the account has to be linked again
+	const TokenSet t = loadTokens();
+	return t.valid() && !t.expired();
 }
 
 QString Facebook::accountName() const
@@ -85,8 +87,10 @@ void Facebook::link(QWidget *)
 			      emit linkProgress(QStringLiteral("انفتح المتصفح. اكتب هالرمز بصفحة فيسبوك: %1").arg(userCode));
 			      QDesktopServices::openUrl(QUrl(d["verification_uri"].toString() + "?user_code=" + userCode));
 
-			      if (m_poller)
+			      if (m_poller) {
+				      m_poller->stop();
 				      m_poller->deleteLater();
+			      }
 			      m_poller = new DevicePoller(d["interval"].toInt(5), d["expires_in"].toInt(420), [this, code](auto done) {
 				      QUrlQuery f;
 				      f.addQueryItem("access_token", appToken());

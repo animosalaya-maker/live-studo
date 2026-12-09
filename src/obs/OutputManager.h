@@ -108,6 +108,7 @@ private:
 	QHash<QString, QString> m_failed; // destinations that failed this session: id -> message
 	bool m_streamStarting = false;
 	int m_pending = 0;
+	int m_attempt = 0; // counts «go live» presses (late platform answers)
 	QTimer m_prepareTimeout;
 	QTimer m_stats;
 

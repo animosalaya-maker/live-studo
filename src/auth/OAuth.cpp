@@ -1,5 +1,7 @@
 #include "OAuth.h"
 
+#include <QPointer>
+
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QHostAddress>
@@ -7,6 +9,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -310,9 +313,14 @@ void DevicePoller::tick()
 	if (m_busy)
 		return;
 	m_busy = true;
-	m_poll([this](bool finished) {
-		m_busy = false;
+	// the poller can be deleted (a new sign-in started) while a request is out
+	QPointer<DevicePoller> self(this);
+	m_poll([self](bool finished) {
+		if (!self)
+			return;
+		DevicePoller *const me = self.data();
+		me->m_busy = false;
 		if (finished)
-			stop();
+			me->stop();
 	});
 }

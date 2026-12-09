@@ -22,7 +22,8 @@ OutputManager::OutputManager()
 	m_prepareTimeout.setSingleShot(true);
 	m_prepareTimeout.setInterval(45000);
 	connect(&m_prepareTimeout, &QTimer::timeout, this, [this]() {
-		for (Stream *s : m_streams)
+		const QList<Stream *> streams = m_streams.values(); // onPrepareFailed removes entries
+		for (Stream *s : streams)
 			if (s->state == DestState::Preparing)
 				onPrepareFailed(s->id, QStringLiteral("ما رد الموقع بالوقت المطلوب."));
 	});
@@ -346,6 +347,7 @@ void OutputManager::startStreaming()
 {
 	if (streaming())
 		return;
+	m_attempt++;
 	const QList<Platform *> targets = PlatformRegistry::get().active();
 	if (targets.isEmpty()) {
 		emit message(QStringLiteral("ما في ولا منصة مفعّلة. اربط حساب من الإعدادات ← الحسابات."), true);
@@ -393,6 +395,7 @@ void OutputManager::onPrepared(const QString &id, const StreamEndpoint &ep)
 	if (!startStreamOutput(*s, ep)) {
 		m_failed.insert(id, s->message);
 		emit message(QStringLiteral("%1: %2").arg(s->platform->name(), s->message), true);
+		s->platform->finishStream();
 		m_streams.remove(id);
 		delete s;
 	}
@@ -485,6 +488,17 @@ void OutputManager::stopStreaming()
 		} else {
 			for (auto &c : s->prepConns)
 				disconnect(c);
+			if (s->state == DestState::Preparing) {
+				Platform *p = s->platform;
+				const int attempt = m_attempt;
+				connect(
+					p, &Platform::prepared, this,
+					[this, p, attempt](const StreamEndpoint &) {
+						if (attempt == m_attempt) // no newer «go live» since: nobody uses it
+							p->finishStream();
+					},
+					Qt::SingleShotConnection);
+			}
 			m_streams.remove(s->id);
 			delete s;
 		}

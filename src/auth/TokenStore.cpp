@@ -11,10 +11,15 @@ static std::wstring target(const QString &key)
 	return (QStringLiteral("live.studio/") + key).toStdWString();
 }
 
-bool TokenStore::write(const QString &key, const QString &secret)
+// Credential Manager keeps at most 2560 bytes per entry (CRED_MAX_CREDENTIAL_BLOB_SIZE):
+// longer secrets (e.g. many Facebook Page tokens) go in numbered parts, and the
+// entry itself then only says how many: "\x01parts:<n>".
+static const int kPart = 2048;
+static const QByteArray kPartsTag = QByteArrayLiteral("\x01parts:");
+
+static bool writeOne(const QString &name, const QByteArray &blob)
 {
-	const QByteArray blob = secret.toUtf8();
-	const std::wstring t = target(key);
+	const std::wstring t = target(name);
 	CREDENTIALW cred{};
 	cred.Type = CRED_TYPE_GENERIC;
 	cred.TargetName = const_cast<LPWSTR>(t.c_str());
@@ -26,20 +31,60 @@ bool TokenStore::write(const QString &key, const QString &secret)
 	return CredWriteW(&cred, 0) == TRUE;
 }
 
-QString TokenStore::read(const QString &key)
+static bool readOne(const QString &name, QByteArray &out)
 {
 	PCREDENTIALW cred = nullptr;
-	if (!CredReadW(target(key).c_str(), CRED_TYPE_GENERIC, 0, &cred))
-		return {};
-	const QString out = QString::fromUtf8(reinterpret_cast<const char *>(cred->CredentialBlob),
-					      int(cred->CredentialBlobSize));
+	if (!CredReadW(target(name).c_str(), CRED_TYPE_GENERIC, 0, &cred))
+		return false;
+	out = QByteArray(reinterpret_cast<const char *>(cred->CredentialBlob), int(cred->CredentialBlobSize));
 	CredFree(cred);
-	return out;
+	return true;
+}
+
+static void removeParts(const QString &key, int from)
+{
+	for (int i = from; i < 1000; i++)
+		if (!CredDeleteW(target(key + "#" + QString::number(i)).c_str(), CRED_TYPE_GENERIC, 0))
+			break;
+}
+
+bool TokenStore::write(const QString &key, const QString &secret)
+{
+	const QByteArray blob = secret.toUtf8();
+	if (blob.size() <= kPart) {
+		removeParts(key, 1);
+		return writeOne(key, blob);
+	}
+	const int n = int((blob.size() + kPart - 1) / kPart);
+	for (int i = 0; i < n; i++)
+		if (!writeOne(key + "#" + QString::number(i + 1), blob.mid(i * kPart, kPart)))
+			return false;
+	removeParts(key, n + 1);
+	return writeOne(key, kPartsTag + QByteArray::number(n));
+}
+
+QString TokenStore::read(const QString &key)
+{
+	QByteArray blob;
+	if (!readOne(key, blob))
+		return {};
+	if (blob.startsWith(kPartsTag)) {
+		const int n = blob.mid(kPartsTag.size()).toInt();
+		QByteArray all, part;
+		for (int i = 1; i <= n; i++) {
+			if (!readOne(key + "#" + QString::number(i), part))
+				return {};
+			all += part;
+		}
+		blob = all;
+	}
+	return QString::fromUtf8(blob);
 }
 
 void TokenStore::remove(const QString &key)
 {
 	CredDeleteW(target(key).c_str(), CRED_TYPE_GENERIC, 0);
+	removeParts(key, 1);
 }
 
 #else
