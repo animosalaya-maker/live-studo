@@ -25,7 +25,7 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	layout->addWidget(title);
 
 	m_stream = new QPushButton();
-	m_stream->setObjectName("primary");
+	m_stream->setObjectName("goLive");
 	m_stream->setMinimumHeight(34);
 	m_record = new QPushButton();
 	m_replay = new QPushButton();
@@ -141,7 +141,7 @@ void ControlsPanel::refresh()
 	OutputManager &out = OutputManager::get();
 	const bool streaming = out.streaming();
 	m_stream->setText(streaming ? QStringLiteral("⏹ إيقاف البث") : QStringLiteral("● ابدأ البث"));
-	m_stream->setObjectName(streaming ? "live" : "primary");
+	m_stream->setObjectName(streaming ? "live" : "goLive");
 	m_stream->style()->unpolish(m_stream);
 	m_stream->style()->polish(m_stream);
 	// soft glow under the main button: theme colour, red while live
@@ -152,8 +152,8 @@ void ControlsPanel::refresh()
 		glow->setOffset(0, 2);
 		m_stream->setGraphicsEffect(glow);
 	}
-	QColor glowColor = streaming ? Theme::live : Theme::current().accent;
-	glowColor.setAlpha(streaming ? 120 : 85);
+	QColor glowColor = Theme::live; // red glow under the red button, softer until live
+	glowColor.setAlpha(streaming ? 130 : 80);
 	glow->setColor(glowColor);
 
 	const bool rec = out.recording();

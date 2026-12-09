@@ -127,6 +127,10 @@ QPushButton#primary { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {a
 QPushButton#primary:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentShine}, stop:0.5 {accentHi}, stop:1 {accent}); color: {onAccent}; border-color: {accentEdge}; }
 QPushButton#primary:pressed { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {accentLo}, stop:1 {accent}); padding-top: 9px; padding-bottom: 7px; }
 QPushButton#primary:disabled { background: {pressed}; color: {disabled}; border-color: {line}; }
+QPushButton#goLive { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ff5a5a, stop:0.5 #e33131, stop:1 #b81f1f);
+  color: white; border: 1px solid {accent}; border-top-color: {accentHi}; border-radius: {rCtrl}px; font-weight: bold; font-size: 14px; padding: 8px 16px; }
+QPushButton#goLive:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ff7070, stop:0.5 #f03c3c, stop:1 #c92626); border-color: {accentHi}; }
+QPushButton#goLive:pressed { background: #b81f1f; padding-top: 9px; padding-bottom: 7px; }
 QPushButton#primary:checked, QPushButton#live { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ff6b6b, stop:0.5 #f23d3d, stop:1 #d42a2a);
   color: white; border: 1px solid #a81e1e; border-top-color: #ff9a9a; font-weight: bold; }
 QPushButton#live:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ff8080, stop:0.5 #ff4d4d, stop:1 #e03535); color: white; }
@@ -272,7 +276,7 @@ QList<Theme::Palette> Theme::themes()
 
 QString Theme::defaultTheme()
 {
-	return "studio";
+	return "gold";
 }
 
 static Theme::Palette s_current = Theme::themes().first();
@@ -415,10 +419,10 @@ void Theme::apply(QApplication &app)
 	for (const QString &file : QDir(":/fonts").entryList({"*.ttf"}))
 		QFontDatabase::addApplicationFont(":/fonts/" + file);
 
-	// the studio design (graphite and teal) replaced the gold one as the look:
+	// the studio layout in gold with red touches is the look:
 	// move everyone onto it once; picking another theme later still sticks
-	if (Settings::get().text("app/design", QString()) != "studio") {
-		Settings::get().setValue("app/design", "studio");
+	if (Settings::get().text("app/design", QString()) != "studio-gold") {
+		Settings::get().setValue("app/design", "studio-gold");
 		Settings::get().setValue("app/theme", defaultTheme());
 	}
 	const QString id = Settings::get().text("app/theme", defaultTheme());
