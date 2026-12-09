@@ -231,17 +231,34 @@ MainWindow::MainWindow()
 	});
 	QTimer::singleShot(1500, &cloud, [&cloud]() { cloud.start(); });
 
-	// first run: send the user to link accounts
-	if (!s.flag("app/welcomed", false)) {
-		s.setValue("app/welcomed", true);
-		QTimer::singleShot(600, this, [this]() {
-			if (QMessageBox::question(this, QStringLiteral("أهلاً بـ live.studio"),
+	// first run: sign in to Livey with Google (scenes saved on the account, back on any PC),
+	// then link the streaming accounts. The Livey question is asked once, new users and old.
+	const bool askLivey = !CloudSync::get().signedIn() && !s.flag("livey/asked", false);
+	const bool welcome = !s.flag("app/welcomed", false);
+	s.setValue("livey/asked", true);
+	s.setValue("app/welcomed", true);
+	if (askLivey || welcome)
+		QTimer::singleShot(600, this, [this, askLivey, welcome]() {
+			if (askLivey) {
+				QMessageBox box(QMessageBox::Question, QStringLiteral("أهلاً بـ live.studio"),
+						QStringLiteral("فوت بحساب جوجل تبعك (نفس حسابك على موقع لايفي)، "
+							       "ومشاهدك وخلفياتك بتنحفظ عليه: بترجعلك على أي كمبيوتر بتفوت عليه، "
+							       "وبتشوفها كمان على livey.live."),
+						QMessageBox::NoButton, this);
+				QPushButton *go = box.addButton(QStringLiteral("فوت بجوجل"), QMessageBox::AcceptRole);
+				box.addButton(QStringLiteral("بعدين"), QMessageBox::RejectRole);
+				box.setDefaultButton(go);
+				box.exec();
+				if (box.clickedButton() == go)
+					CloudSync::get().signIn();
+			}
+			if (welcome &&
+			    QMessageBox::question(this, QStringLiteral("أهلاً بـ live.studio"),
 						  QStringLiteral("بدك تربط حساباتك (يوتيوب، فيسبوك، تويتش، تيك توك…) هلق؟ "
 								 "بعد الربط بتضغط «ابدأ البث» وبيطلع البث على كلهن بنفس الوقت.")) ==
-			    QMessageBox::Yes)
+				    QMessageBox::Yes)
 				openSettings(SettingsDialog::Accounts);
 		});
-	}
 }
 
 MainWindow::~MainWindow()
