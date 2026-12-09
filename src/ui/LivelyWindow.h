@@ -16,6 +16,8 @@ public:
 	enum Section { Scenes, Packages };
 	// Opens (or brings to front) the window on that section of the site.
 	static void open(Section section, QWidget *parent);
+	// Opens a page of the Livey site, e.g. "/scenes".
+	static void openPath(const QString &path, QWidget *parent);
 
 	static QString url(Section section);
 	static void setUrl(Section section, const QString &url);
@@ -26,6 +28,8 @@ private slots:
 private:
 	explicit LivelyWindow(QWidget *parent);
 	void show(Section section);
+	// Loads a page; on the Livey site, logged in with the app's Livey account first.
+	void load(const QString &url);
 	void addCurrentPageToStream();
 
 	QCefWidget *m_web = nullptr;

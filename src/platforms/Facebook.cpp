@@ -174,12 +174,3 @@ void Facebook::finishStream()
 	m_liveId.clear();
 	m_liveToken.clear();
 }
-
-void Facebook::cloudToken(std::function<void(const QString &)> ok, std::function<void(const QString &)> fail)
-{
-	const QString t = loadTokens().access; // long-lived user token
-	if (t.isEmpty())
-		fail(QStringLiteral("سجّل دخول بفيسبوك من جديد"));
-	else
-		ok(t);
-}

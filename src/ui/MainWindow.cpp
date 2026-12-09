@@ -379,6 +379,26 @@ QWidget *MainWindow::buildPlatformsPanel()
 	v->addWidget(link);
 	connect(link, &QPushButton::clicked, this, [this]() { openSettings(SettingsDialog::Accounts); });
 
+	// the Livey account the scenes are saved on (any platform, or none)
+	auto *livey = new QPushButton();
+	auto showLivey = [livey]() {
+		CloudSync &c = CloudSync::get();
+		livey->setText(c.signedIn()    ? QStringLiteral("✓ مشاهدك محفوظة بلايفي")
+			       : c.signingIn() ? QStringLiteral("عم نستنى موافقتك…")
+					       : QStringLiteral("احفظ مشاهدك بلايفي"));
+		livey->setToolTip(c.signedIn() ? QStringLiteral("حساب لايفي: %1\nكبس لتشوف مشاهدك على موقع لايفي").arg(c.accountName())
+					       : QStringLiteral("سجّل دخول بحساب لايفي، ومشاهدك وخلفياتك بترجعلك على أي كمبيوتر"));
+	};
+	showLivey();
+	v->addWidget(livey);
+	connect(&CloudSync::get(), &CloudSync::accountChanged, livey, showLivey);
+	connect(livey, &QPushButton::clicked, this, [this]() {
+		if (CloudSync::get().signedIn())
+			LivelyWindow::openPath(QStringLiteral("/scenes"), this);
+		else
+			CloudSync::get().signIn();
+	});
+
 	struct Row {
 		Platform *p;
 		QLabel *state;
@@ -481,24 +501,54 @@ void MainWindow::buildMenus()
 	accounts->addAction(QStringLiteral("ربط المنصات…"), this, [this]() { openSettings(SettingsDialog::Accounts); });
 	accounts->addAction(QStringLiteral("عنوان ووصف البث…"), this, [this]() { openSettings(SettingsDialog::Stream); });
 	accounts->addSeparator();
-	accounts->addAction(QStringLiteral("احفظ مشاهدي على حسابي هلق"), this, [this]() {
-		if (!CloudSync::get().account()) {
-			QMessageBox::information(this, QStringLiteral("حفظ المشاهد"),
-						 QStringLiteral("سجّل دخول بيوتيوب أو تويتش أو فيسبوك أول، وبتنحفظ مشاهدك على حسابك."));
+	// the Livey account: scenes, backgrounds and Livey links are saved on it
+	QAction *livey = accounts->addAction(QString());
+	auto showLivey = [livey]() {
+		CloudSync &c = CloudSync::get();
+		livey->setText(c.signedIn()    ? QStringLiteral("اطلع من حساب لايفي (%1)").arg(c.accountName())
+			       : c.signingIn() ? QStringLiteral("عم نستنى الموافقة بالمتصفح… (كبس لتفتحها من جديد)")
+					       : QStringLiteral("سجّل دخول بحساب لايفي (لحفظ مشاهدك)…"));
+	};
+	showLivey();
+	connect(&CloudSync::get(), &CloudSync::accountChanged, this, showLivey);
+	connect(livey, &QAction::triggered, this, [this]() {
+		CloudSync &c = CloudSync::get();
+		if (!c.signedIn()) {
+			c.signIn();
 			return;
 		}
+		if (QMessageBox::question(this, QStringLiteral("حساب لايفي"),
+					  QStringLiteral("بدك تطلع من حساب لايفي «%1»؟ مشاهدك بتضل هون وعلى حسابك، "
+							 "بس التعديلات الجديدة ما بتنحفظ عليه لحتى ترجع تفوت.")
+						  .arg(c.accountName())) == QMessageBox::Yes)
+			c.signOut();
+	});
+	auto needAccount = [this](const QString &title) {
+		if (CloudSync::get().signedIn())
+			return true;
+		if (QMessageBox::question(this, title,
+					  QStringLiteral("مشاهدك بتنحفظ على حساب لايفي تبعك (نفس حسابك على livey.live)، "
+							 "وبترجعلك على أي كمبيوتر بتفوت عليه بنفس الحساب. بدك تسجّل دخول هلق؟")) ==
+		    QMessageBox::Yes)
+			CloudSync::get().signIn();
+		return false;
+	};
+	accounts->addAction(QStringLiteral("احفظ مشاهدي على حسابي هلق"), this, [needAccount]() {
+		if (!needAccount(QStringLiteral("حفظ المشاهد")))
+			return;
 		ObsCore::get().saveCollection(); // the upload follows a few seconds after
 		CloudSync::get().pushNow();
 	});
-	accounts->addAction(QStringLiteral("رجّع مشاهدي المحفوظة على حسابي…"), this, [this]() {
-		if (!CloudSync::get().account()) {
-			QMessageBox::information(this, QStringLiteral("مشاهدي المحفوظة"), QStringLiteral("سجّل دخول بحسابك أول."));
+	accounts->addAction(QStringLiteral("رجّع مشاهدي المحفوظة على حسابي…"), this, [this, needAccount]() {
+		if (!needAccount(QStringLiteral("مشاهدي المحفوظة")))
 			return;
-		}
 		if (QMessageBox::question(this, QStringLiteral("مشاهدي المحفوظة"),
 					  QStringLiteral("بدك ترجّع المشاهد المحفوظة على حسابك مكان اللي هون؟ "
 							 "اللي هون بينحفظ نسخة احتياط.")) == QMessageBox::Yes)
 			CloudSync::get().pull(QStringLiteral("رجّعنا مشاهدك المحفوظة."));
+	});
+	accounts->addAction(QStringLiteral("شوف مشاهدي على موقع لايفي"), this, [this]() {
+		LivelyWindow::openPath(QStringLiteral("/scenes"), this);
 	});
 
 	QMenu *tools = m_menu->addMenu(QStringLiteral("أدوات"));

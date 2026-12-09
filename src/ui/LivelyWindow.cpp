@@ -2,6 +2,7 @@
 
 #include "LivelyCef.hpp"
 #include "Theme.h"
+#include "app/CloudSync.h"
 #include "app/Settings.h"
 #include "obs/ObsCore.h"
 
@@ -19,6 +20,7 @@
 static QCef *s_cef = nullptr;
 static QCefCookieManager *s_cookies = nullptr;
 static QPointer<LivelyWindow> s_window;
+static QString s_webAccount; // the Livey account the built-in browser was logged in with
 
 static const char *key(LivelyWindow::Section s)
 {
@@ -77,6 +79,50 @@ void LivelyWindow::open(Section section, QWidget *parent)
 	s_window->show(section);
 }
 
+void LivelyWindow::openPath(const QString &path, QWidget *parent)
+{
+	const QString address = CloudSync::server() + path;
+	if (!cef()) {
+		QDesktopServices::openUrl(QUrl(address));
+		return;
+	}
+	if (!s_window)
+		s_window = new LivelyWindow(parent);
+	s_window->load(address);
+	s_window->QDialog::show();
+	s_window->raise();
+	s_window->activateWindow();
+}
+
+void LivelyWindow::load(const QString &address)
+{
+	m_currentUrl = address;
+	CloudSync &cloud = CloudSync::get();
+	const QUrl url(address), site(CloudSync::server());
+	if (!cloud.signedIn() || s_webAccount == cloud.accountKey() || url.host() != site.host()) {
+		m_web->setURL(address.toStdString());
+		return;
+	}
+	// first page this run: log the window in to the app's Livey account, then go on to the page
+	const QString key = cloud.accountKey();
+	QPointer<LivelyWindow> self(this);
+	cloud.webCode([self, address, url, key](const QString &code) {
+		if (!self)
+			return;
+		if (code.isEmpty()) {
+			self->m_web->setURL(address.toStdString());
+			return;
+		}
+		s_webAccount = key;
+		QString next = url.path().isEmpty() ? QStringLiteral("/") : url.path();
+		if (url.hasQuery())
+			next += "?" + url.query(QUrl::FullyEncoded);
+		const QString login = CloudSync::server() + "/api/studio/web?code=" + code +
+				      "&next=" + QString::fromLatin1(QUrl::toPercentEncoding(next));
+		self->m_web->setURL(login.toStdString());
+	});
+}
+
 LivelyWindow::LivelyWindow(QWidget *parent) : QDialog(parent)
 {
 	setWindowTitle(QStringLiteral("لايفي"));
@@ -110,7 +156,7 @@ LivelyWindow::LivelyWindow(QWidget *parent) : QDialog(parent)
 	bar->addWidget(add);
 	v->addLayout(bar);
 
-	m_web = cef()->create_widget(this, url(Scenes).toStdString(), s_cookies);
+	m_web = cef()->create_widget(this, "about:blank", s_cookies); // show() / load() pick the page
 	m_web->allowAllPopups(true); // sign-in pages open in pop-ups
 	v->addWidget(m_web, 1);
 
@@ -133,8 +179,7 @@ LivelyWindow::LivelyWindow(QWidget *parent) : QDialog(parent)
 
 void LivelyWindow::show(Section section)
 {
-	m_currentUrl = url(section);
-	m_web->setURL(m_currentUrl.toStdString());
+	load(url(section));
 	QDialog::show();
 	raise();
 	activateWindow();

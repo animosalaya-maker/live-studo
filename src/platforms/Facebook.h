@@ -30,7 +30,6 @@ public:
 	void link(QWidget *parent) override;
 	void unlink() override;
 	void prepareStream(const StreamInfo &info) override;
-	void cloudToken(std::function<void(const QString &)> ok, std::function<void(const QString &)> fail) override;
 	void finishStream() override;
 
 	QList<Target> targets() const;

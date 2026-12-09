@@ -2,11 +2,12 @@
 
 #include "Settings.h"
 #include "auth/OAuth.h"
+#include "auth/TokenStore.h"
 #include "obs/ObsCore.h"
-#include "platforms/PlatformRegistry.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -16,6 +17,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QRandomGenerator>
 #include <QSaveFile>
 #include <QTimer>
 #include <memory>
@@ -26,7 +28,9 @@ static const char *kCloudPrefix = "cloud:";           // "cloud:<sha256>/<file n
 static const QStringList kSyncedSettings = {"lively/scenes_url", "lively/packages_url", "video/canvas_mode",
 					    "transition/id", "transition/duration"};
 
-static QString server()
+static const char *kTokenKey = "livey/studio"; // the app's Livey token (Windows Credential Manager)
+
+QString CloudSync::server()
 {
 	return Settings::get().text("cloud/server", QStringLiteral("https://livey.live"));
 }
@@ -57,20 +61,19 @@ CloudSync::CloudSync()
 	connect(m_pushTimer, &QTimer::timeout, this, &CloudSync::pushNow);
 }
 
-Platform *CloudSync::account() const
+bool CloudSync::signedIn() const
 {
-	for (const char *id : {"youtube", "twitch", "facebook"}) {
-		Platform *p = PlatformRegistry::get().byId(id);
-		if (p && p->isLinked())
-			return p;
-	}
-	return nullptr;
+	return !TokenStore::read(kTokenKey).isEmpty();
+}
+
+QString CloudSync::accountName() const
+{
+	return signedIn() ? Settings::get().text("livey/name") : QString();
 }
 
 QString CloudSync::accountKey() const
 {
-	Platform *p = account();
-	return p ? p->id() + ":" + p->accountName() : QString();
+	return signedIn() ? "livey:" + Settings::get().text("livey/id") : QString();
 }
 
 void CloudSync::applyPendingCollection()
@@ -88,34 +91,14 @@ void CloudSync::applyPendingCollection()
 void CloudSync::start()
 {
 	connect(&ObsCore::get(), &ObsCore::collectionSaved, this, &CloudSync::schedulePush);
-	for (Platform *p : PlatformRegistry::get().all())
-		connect(p, &Platform::linkChanged, this, [this]() {
-			const QString key = accountKey();
-			if (key != m_lastAccount) {
-				m_lastAccount = key;
-				if (!key.isEmpty())
-					check(true);
-			}
-		});
-	m_lastAccount = accountKey();
-	if (!m_lastAccount.isEmpty())
-		check(Settings::get().text("cloud/account") != m_lastAccount);
+	if (signedIn())
+		check(Settings::get().text("cloud/account") != accountKey());
 }
 
-void CloudSync::withToken(std::function<void(Platform *, const QString &)> ok)
+static QNetworkRequest request(const QString &path)
 {
-	Platform *p = account();
-	if (!p)
-		return;
-	p->cloudToken([p, ok](const QString &t) { ok(p, t); },
-		      [this](const QString &e) { emit message(QStringLiteral("حفظ المشاهد على حسابك: ") + e, false); });
-}
-
-static QNetworkRequest request(Platform *p, const QString &token, const QString &path)
-{
-	QNetworkRequest r(QUrl(server() + path));
-	r.setRawHeader("Authorization", "Bearer " + token.toUtf8());
-	r.setRawHeader("X-Studio-Platform", p->id().toUtf8());
+	QNetworkRequest r(QUrl(CloudSync::server() + path));
+	r.setRawHeader("Authorization", "Bearer " + TokenStore::read(kTokenKey).toUtf8());
 	r.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 	return r;
 }
@@ -125,16 +108,117 @@ static int status(QNetworkReply *r)
 	return r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 }
 
+void CloudSync::signIn()
+{
+	if (m_signingIn) { // already waiting: just show the page again
+		QDesktopServices::openUrl(QUrl(m_linkUrl));
+		return;
+	}
+	QByteArray raw(32, Qt::Uninitialized);
+	QRandomGenerator::system()->fillRange(reinterpret_cast<quint32 *>(raw.data()), raw.size() / 4);
+	const QByteArray v = raw.toHex();
+	const QByteArray c = QCryptographicHash::hash(v, QCryptographicHash::Sha256).toHex();
+	m_linkUrl = server() + "/applink?c=" + QString::fromLatin1(c);
+	m_signingIn = true;
+	emit accountChanged();
+	emit message(QStringLiteral("سجّل دخول بحساب لايفي بالمتصفح اللي انفتح، ووافق، وارجع لهون…"), false);
+	QDesktopServices::openUrl(QUrl(m_linkUrl));
+	pollLink(v, 300); // 10 minutes, every 2 seconds
+}
+
+void CloudSync::pollLink(const QByteArray &v, int triesLeft)
+{
+	if (!m_signingIn)
+		return;
+	if (triesLeft <= 0) {
+		m_signingIn = false;
+		emit accountChanged();
+		emit message(QStringLiteral("ما كمّلت الدخول بلايفي. جرّب مرة تانية من قائمة «الحسابات»."), false);
+		return;
+	}
+	QNetworkRequest req(QUrl(server() + "/api/studio/link?v=" + QString::fromLatin1(v)));
+	QNetworkReply *r = Net::manager()->get(req);
+	connect(r, &QNetworkReply::finished, this, [this, r, v, triesLeft]() {
+		r->deleteLater();
+		const int code = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		const QJsonObject body = QJsonDocument::fromJson(r->readAll()).object();
+		if (code == 200 && !body.value("token").toString().isEmpty()) {
+			const QJsonObject user = body.value("user").toObject();
+			TokenStore::write(kTokenKey, body.value("token").toString());
+			Settings &s = Settings::get();
+			s.setValue("livey/id", QString::number(qint64(user.value("id").toDouble())));
+			const QString name = user.value("name").toString();
+			s.setValue("livey/name", name.isEmpty() ? user.value("email").toString() : name);
+			m_signingIn = false;
+			emit accountChanged();
+			emit message(QStringLiteral("فتت بحساب لايفي (%1) ✓ مشاهدك رح تنحفظ عليه.").arg(accountName()), false);
+			check(s.text("cloud/account") != accountKey());
+			return;
+		}
+		if (code == 404 && !r->header(QNetworkRequest::ContentTypeHeader).toString().contains("json")) {
+			m_signingIn = false; // the site has no live.studio sign-in yet
+			emit accountChanged();
+			emit message(QStringLiteral("حفظ المشاهد بحساب لايفي لسا مش مفعّل على livey.live"), true);
+			return;
+		}
+		if (code == 403) {
+			m_signingIn = false;
+			emit accountChanged();
+			emit message(body.value("error").toString(QStringLiteral("ما فيك تفوت بهالحساب")), true);
+			return;
+		}
+		QTimer::singleShot(2000, this, [this, v, triesLeft]() { pollLink(v, triesLeft - 1); });
+	});
+}
+
+void CloudSync::signOut()
+{
+	m_signingIn = false;
+	m_checked = false;
+	m_pushTimer->stop();
+	TokenStore::remove(kTokenKey);
+	Settings &s = Settings::get();
+	s.setValue("livey/id", QString());
+	s.setValue("livey/name", QString());
+	emit accountChanged();
+}
+
+bool CloudSync::lostLogin(int code)
+{
+	if (code != 401)
+		return false;
+	signOut();
+	emit message(QStringLiteral("انتهى دخولك بحساب لايفي. سجّل دخول من جديد من قائمة «الحسابات»."), true);
+	return true;
+}
+
+void CloudSync::webCode(std::function<void(const QString &)> done)
+{
+	if (!signedIn()) {
+		done({});
+		return;
+	}
+	QNetworkReply *r = Net::manager()->post(request("/api/studio/web"), QByteArray());
+	connect(r, &QNetworkReply::finished, this, [r, done]() {
+		r->deleteLater();
+		done(QJsonDocument::fromJson(r->readAll()).object().value("code").toString());
+	});
+}
+
 // Asks the server what it has for this account. accountChanged: someone just
 // signed in with an account this PC has not synced with: take the server's copy.
 void CloudSync::check(bool accountChanged)
 {
 	m_checked = false;
-	withToken([this, accountChanged](Platform *p, const QString &token) {
-		QNetworkReply *r = Net::manager()->get(request(p, token, "/api/studio/profile"));
+	if (!signedIn())
+		return;
+	{
+		QNetworkReply *r = Net::manager()->get(request("/api/studio/profile"));
 		connect(r, &QNetworkReply::finished, this, [this, r, accountChanged]() {
 			r->deleteLater();
 			const int code = status(r);
+			if (lostLogin(code))
+				return;
 			// the server's own "nothing saved" is JSON; an HTML 404 means it has no cloud save yet
 			const bool fromStudio = r->header(QNetworkRequest::ContentTypeHeader).toString().contains("json");
 			if (code == 404 && !fromStudio) {
@@ -163,12 +247,12 @@ void CloudSync::check(bool accountChanged)
 			else
 				schedulePush();
 		});
-	});
+	}
 }
 
 void CloudSync::schedulePush()
 {
-	if (m_checked && !m_restarting && account())
+	if (m_checked && !m_restarting && signedIn())
 		m_pushTimer->start();
 }
 
@@ -276,7 +360,7 @@ QJsonObject CloudSync::buildProfile(QStringList &files, QByteArray *hash) const
 
 void CloudSync::pushNow()
 {
-	if (!m_checked || m_restarting || !account())
+	if (!m_checked || m_restarting || !signedIn())
 		return;
 	if (m_busy) {
 		m_pushAgain = true;
@@ -288,19 +372,21 @@ void CloudSync::pushNow()
 	if (profile.isEmpty() || hash == Settings::get().value("cloud/hash").toByteArray())
 		return;
 	m_busy = true;
-	withToken([this, profile, files, hash](Platform *p, const QString &token) {
-		uploadFiles(p, token, files, [this, p, token, profile, hash](bool ok) {
+	{
+		uploadFiles(files, [this, profile, hash](bool ok) {
 			if (!ok) {
 				m_busy = false;
 				return;
 			}
-			QNetworkRequest req = request(p, token, "/api/studio/profile");
+			QNetworkRequest req = request("/api/studio/profile");
 			req.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
 			QNetworkReply *r = Net::manager()->put(req, QJsonDocument(profile).toJson(QJsonDocument::Compact));
 			connect(r, &QNetworkReply::finished, this, [this, r, hash]() {
 				r->deleteLater();
 				m_busy = false;
 				const QJsonObject body = QJsonDocument::fromJson(r->readAll()).object();
+				if (lostLogin(status(r)))
+					return;
 				if (status(r) != 200) {
 					emit message(QStringLiteral("ما انحفظت المشاهد على حسابك: ") +
 							     body.value("error").toString(r->errorString()),
@@ -318,13 +404,11 @@ void CloudSync::pushNow()
 				}
 			});
 		});
-	});
-	// the token callback may never come (no account any more): don't stay busy
-	QTimer::singleShot(120000, this, [this]() { m_busy = false; });
+	}
 }
 
 // Uploads the files the server doesn't have yet, one after another.
-void CloudSync::uploadFiles(Platform *p, const QString &token, QStringList files, std::function<void(bool)> done)
+void CloudSync::uploadFiles(QStringList files, std::function<void(bool)> done)
 {
 	if (files.isEmpty()) {
 		done(true);
@@ -333,21 +417,21 @@ void CloudSync::uploadFiles(Platform *p, const QString &token, QStringList files
 	const QString entry = files.takeFirst();
 	const QString sha = entry.section('\n', 0, 0), path = entry.section('\n', 1);
 	const QString path_ = "/api/studio/file/" + sha;
-	QNetworkReply *head = Net::manager()->head(request(p, token, path_));
+	QNetworkReply *head = Net::manager()->head(request(path_));
 	connect(head, &QNetworkReply::finished, this, [=]() {
 		head->deleteLater();
 		if (status(head) == 200) { // already there
-			uploadFiles(p, token, files, done);
+			uploadFiles(files, done);
 			return;
 		}
 		auto *f = new QFile(path);
 		if (!f->open(QIODevice::ReadOnly)) {
 			delete f;
-			uploadFiles(p, token, files, done); // gone meanwhile: skip it
+			uploadFiles(files, done); // gone meanwhile: skip it
 			return;
 		}
 		emit message(QStringLiteral("عم نرفع «%1» لحسابك…").arg(QFileInfo(path).fileName()), false);
-		QNetworkRequest req = request(p, token, path_);
+		QNetworkRequest req = request(path_);
 		req.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
 		req.setHeader(QNetworkRequest::ContentLengthHeader, f->size());
 		QNetworkReply *r = Net::manager()->put(req, f);
@@ -355,30 +439,36 @@ void CloudSync::uploadFiles(Platform *p, const QString &token, QStringList files
 		connect(r, &QNetworkReply::finished, this, [=]() {
 			r->deleteLater();
 			if (status(r) != 200) {
+				if (lostLogin(status(r))) {
+					done(false);
+					return;
+				}
 				const QJsonObject body = QJsonDocument::fromJson(r->readAll()).object();
 				emit message(QStringLiteral("ما انرفع «%1»: %2")
 						     .arg(QFileInfo(path).fileName(), body.value("error").toString(r->errorString())),
 					     false);
 				if (status(r) == 413) { // too big for the server: carry on without it
-					uploadFiles(p, token, files, done);
+					uploadFiles(files, done);
 					return;
 				}
 				done(false);
 				return;
 			}
-			uploadFiles(p, token, files, done);
+			uploadFiles(files, done);
 		});
 	});
 }
 
 void CloudSync::pull(const QString &why)
 {
-	if (m_restarting)
+	if (m_restarting || !signedIn())
 		return;
-	withToken([this, why](Platform *p, const QString &token) {
-		QNetworkReply *r = Net::manager()->get(request(p, token, "/api/studio/profile"));
-		connect(r, &QNetworkReply::finished, this, [this, r, p, token, why]() {
+	{
+		QNetworkReply *r = Net::manager()->get(request("/api/studio/profile"));
+		connect(r, &QNetworkReply::finished, this, [this, r, why]() {
 			r->deleteLater();
+			if (lostLogin(status(r)))
+				return;
 			if (status(r) != 200) {
 				emit message(QStringLiteral("ما قدرنا نجيب مشاهدك المحفوظة (%1)").arg(status(r)), true);
 				return;
@@ -390,7 +480,7 @@ void CloudSync::pull(const QString &why)
 				return;
 			}
 			const QStringList shas = profile.value("files").toObject().keys();
-			downloadFiles(p, token, shas, profile, [this, profile, serverTime, why](bool ok) {
+			downloadFiles(shas, profile, [this, profile, serverTime, why](bool ok) {
 				if (!ok) {
 					emit message(QStringLiteral("ما قدرنا ننزّل كل الخلفيات، جرّب بعد شوي"), true);
 					return;
@@ -415,11 +505,10 @@ void CloudSync::pull(const QString &why)
 				emit restartNeeded(why);
 			});
 		});
-	});
+	}
 }
 
-void CloudSync::downloadFiles(Platform *p, const QString &token, QStringList shas, const QJsonObject &profile,
-			      std::function<void(bool)> done)
+void CloudSync::downloadFiles(QStringList shas, const QJsonObject &profile, std::function<void(bool)> done)
 {
 	if (shas.isEmpty()) {
 		done(true);
@@ -430,7 +519,7 @@ void CloudSync::downloadFiles(Platform *p, const QString &token, QStringList sha
 	const QString dir = cacheDir() + "/" + sha;
 	const QString target = dir + "/" + (name.isEmpty() ? sha : name);
 	if (sha.size() != 64 || QFileInfo(target).isFile()) {
-		downloadFiles(p, token, shas, profile, done);
+		downloadFiles(shas, profile, done);
 		return;
 	}
 	QDir().mkpath(dir);
@@ -440,7 +529,7 @@ void CloudSync::downloadFiles(Platform *p, const QString &token, QStringList sha
 		return;
 	}
 	emit message(QStringLiteral("عم ننزّل «%1» من حسابك…").arg(name), false);
-	QNetworkReply *r = Net::manager()->get(request(p, token, "/api/studio/file/" + sha));
+	QNetworkReply *r = Net::manager()->get(request("/api/studio/file/" + sha));
 	connect(r, &QNetworkReply::readyRead, this, [r, out]() { out->write(r->readAll()); });
 	connect(r, &QNetworkReply::finished, this, [=]() {
 		r->deleteLater();
@@ -450,6 +539,6 @@ void CloudSync::downloadFiles(Platform *p, const QString &token, QStringList sha
 			done(false);
 			return;
 		}
-		downloadFiles(p, token, shas, profile, done);
+		downloadFiles(shas, profile, done);
 	});
 }

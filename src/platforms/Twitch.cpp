@@ -103,17 +103,11 @@ void Twitch::unlink()
 	emit linkChanged();
 }
 
-void Twitch::withToken(std::function<void(const QString &)> ok, std::function<void(const QString &)> fail)
+void Twitch::withToken(std::function<void(const QString &)> ok)
 {
-	auto report = [this, fail](const QString &m) {
-		if (fail)
-			fail(m);
-		else
-			emit prepareFailed(m);
-	};
 	const TokenSet t = loadTokens();
 	if (!t.valid()) {
-		report(QStringLiteral("سجّل دخول بتويتش من الإعدادات ← الحسابات."));
+		emit prepareFailed(QStringLiteral("سجّل دخول بتويتش من الإعدادات ← الحسابات."));
 		return;
 	}
 	if (!t.expired()) {
@@ -125,9 +119,9 @@ void Twitch::withToken(std::function<void(const QString &)> ok, std::function<vo
 	form.addQueryItem("grant_type", "refresh_token");
 	form.addQueryItem("refresh_token", t.refresh);
 	Net::postForm(QUrl("https://id.twitch.tv/oauth2/token"), form, {},
-		      [this, t, ok, report](bool success, int, const QJsonObject &b, const QString &err) {
+		      [this, t, ok](bool success, int, const QJsonObject &b, const QString &err) {
 			      if (!success) {
-				      report(QStringLiteral("انتهت صلاحية دخول تويتش، سجّل دخول من جديد. (%1)").arg(err));
+				      emit prepareFailed(QStringLiteral("انتهت صلاحية دخول تويتش، سجّل دخول من جديد. (%1)").arg(err));
 				      return;
 			      }
 			      const TokenSet fresh = TokenSet::fromReply(b, t.refresh);

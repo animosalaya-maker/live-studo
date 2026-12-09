@@ -7,25 +7,36 @@
 #include <QStringList>
 #include <functional>
 
-class Platform;
-
-// Keeps the streamer's scenes, backgrounds and Livey links on the Livey server
-// (livey.live), per streaming account: whoever signs in with the same YouTube /
-// Twitch / Facebook account on another PC gets them back.
+// Keeps the streamer's scenes, backgrounds and Livey links on their Livey
+// account (livey.live): whoever signs in with the same Livey account on another
+// PC gets them back, and sees them on the site under «مشاهدي». Any streaming
+// platform (or none) works: the Livey account is the identity.
 //
+// - Sign-in goes through the browser: the app shows sha256(v) to the site, the
+//   user approves it while logged in to Livey, the app trades v for its token.
 // - After every save of the scene collection the changes are uploaded (files
 //   once each, by SHA-256).
-// - When an account is linked, or at start-up when the server has a newer copy
-//   (saved on another PC), the saved copy is downloaded and the app restarts
-//   with it. The local copy before that is kept as scenes.before-cloud.json.
+// - On sign-in, or at start-up when the server has a newer copy (saved on
+//   another PC), the saved copy is downloaded and the app restarts with it.
+//   The local copy before that is kept as scenes.before-cloud.json.
 class CloudSync : public QObject {
 	Q_OBJECT
 public:
 	static CloudSync &get();
 
-	// The account the data belongs to: the first linked of YouTube, Twitch, Facebook.
-	Platform *account() const;
-	QString accountKey() const; // e.g. "youtube:My Channel"; empty when none
+	bool signedIn() const;
+	QString accountName() const; // the Livey account's name or e-mail
+	QString accountKey() const;  // "livey:<id>"; empty when signed out
+
+	// Opens the browser to approve this app on the Livey account.
+	void signIn();
+	void signOut();
+	bool signingIn() const { return m_signingIn; }
+
+	// One-time code that logs the app's own browser window (Livey inside the
+	// app) in to the same account: open server()/api/studio/web?code=…&next=…
+	void webCode(std::function<void(const QString &code)> done);
+	static QString server();
 
 	// Called once the main window is up: checks the server for this account.
 	void start();
@@ -38,6 +49,7 @@ public:
 
 signals:
 	void message(const QString &text, bool error);
+	void accountChanged();
 	// The server has a newer copy than this PC (saved on another PC).
 	void newerOnServer(qint64 serverTime);
 	// A downloaded copy is ready; the app has to restart to load it.
@@ -51,15 +63,17 @@ private:
 	CloudSync();
 	void check(bool accountChanged);
 	void schedulePush();
-	void withToken(std::function<void(Platform *, const QString &)> ok);
+	void pollLink(const QByteArray &v, int triesLeft);
+	bool lostLogin(int status); // 401: the token is no good any more → signed out
 	QJsonObject buildProfile(QStringList &files, QByteArray *hash) const;
-	void uploadFiles(Platform *p, const QString &token, QStringList files, std::function<void(bool)> done);
-	void downloadFiles(Platform *p, const QString &token, QStringList shas, const QJsonObject &profile, std::function<void(bool)> done);
+	void uploadFiles(QStringList files, std::function<void(bool)> done);
+	void downloadFiles(QStringList shas, const QJsonObject &profile, std::function<void(bool)> done);
 
 	bool m_busy = false;
 	bool m_checked = false;    // the server answered for this account: uploads may start
 	bool m_restarting = false; // a downloaded copy waits for the restart: no more uploads
 	bool m_pushAgain = false;
+	bool m_signingIn = false;
+	QString m_linkUrl;
 	class QTimer *m_pushTimer;
-	QString m_lastAccount;
 };
