@@ -56,6 +56,14 @@ public:
 		QString clientSecret; // optional
 		QStringList scopes;
 		QList<QPair<QString, QString>> extraAuthParams;
+		// Platform differences (TikTok): the name of the client id field,
+		// a fixed port and path for the redirect (0 = any free port),
+		// how scopes are joined and a hex (not base64url) PKCE challenge.
+		QString clientIdParam = QStringLiteral("client_id");
+		quint16 port = 0;
+		QString redirectPath;
+		QString scopeSeparator = QStringLiteral(" ");
+		bool hexChallenge = false;
 	};
 
 	explicit LoopbackOAuth(const Config &cfg, QObject *parent = nullptr);

@@ -153,23 +153,25 @@ LoopbackOAuth::~LoopbackOAuth()
 void LoopbackOAuth::start()
 {
 	m_server = new QTcpServer(this);
-	if (!m_server->listen(QHostAddress::LocalHost, 0)) {
-		emit failed(QStringLiteral("تعذّر فتح منفذ محلي لتسجيل الدخول."));
+	if (!m_server->listen(QHostAddress::LocalHost, m_cfg.port)) {
+		emit failed(m_cfg.port ? QStringLiteral("المنفذ %1 مشغول، سكّر أي نافذة تسجيل دخول تانية وجرّب مرة تانية.").arg(m_cfg.port)
+				       : QStringLiteral("تعذّر فتح منفذ محلي لتسجيل الدخول."));
 		return;
 	}
 	connect(m_server, &QTcpServer::newConnection, this, &LoopbackOAuth::onConnection);
 
 	m_verifier = base64Url(randomBytes(48));
 	m_state = base64Url(randomBytes(16));
-	m_redirect = QStringLiteral("http://127.0.0.1:%1").arg(m_server->serverPort());
-	const QString challenge = base64Url(QCryptographicHash::hash(m_verifier.toLatin1(), QCryptographicHash::Sha256));
+	m_redirect = QStringLiteral("http://127.0.0.1:%1%2").arg(m_server->serverPort()).arg(m_cfg.redirectPath);
+	const QByteArray digest = QCryptographicHash::hash(m_verifier.toLatin1(), QCryptographicHash::Sha256);
+	const QString challenge = m_cfg.hexChallenge ? QString::fromLatin1(digest.toHex()) : base64Url(digest);
 
 	QUrl url(m_cfg.authUrl);
 	QUrlQuery q;
-	q.addQueryItem("client_id", m_cfg.clientId);
+	q.addQueryItem(m_cfg.clientIdParam, m_cfg.clientId);
 	q.addQueryItem("redirect_uri", m_redirect);
 	q.addQueryItem("response_type", "code");
-	q.addQueryItem("scope", m_cfg.scopes.join(' '));
+	q.addQueryItem("scope", m_cfg.scopes.join(m_cfg.scopeSeparator));
 	q.addQueryItem("state", m_state);
 	q.addQueryItem("code_challenge", challenge);
 	q.addQueryItem("code_challenge_method", "S256");
@@ -262,7 +264,7 @@ void LoopbackOAuth::exchange(const QString &code)
 	QUrlQuery form;
 	form.addQueryItem("grant_type", "authorization_code");
 	form.addQueryItem("code", code);
-	form.addQueryItem("client_id", m_cfg.clientId);
+	form.addQueryItem(m_cfg.clientIdParam, m_cfg.clientId);
 	if (!m_cfg.clientSecret.isEmpty())
 		form.addQueryItem("client_secret", m_cfg.clientSecret);
 	form.addQueryItem("redirect_uri", m_redirect);
