@@ -29,6 +29,8 @@ jobs:
   # The real Windows app + installer.
   windows:
     runs-on: windows-2022
+    permissions:
+      contents: write # publish the installer on a v* tag
     steps:
       - uses: actions/checkout@v4
 
@@ -114,12 +116,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: live.studio-windows-installer
+          name: LiveyStudio-windows-installer
           path: installer/output/*.exe
 
       - uses: actions/upload-artifact@v4
         with:
-          name: live.studio-windows-portable
+          name: LiveyStudio-windows-portable
           path: dist/package
 
       - name: Release

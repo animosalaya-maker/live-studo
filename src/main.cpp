@@ -87,7 +87,7 @@ int main(int argc, char *argv[])
 	QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
 	QApplication app(argc, argv);
 	QApplication::setApplicationName("live.studio");
-	QApplication::setApplicationDisplayName("live.studio");
+	QApplication::setApplicationDisplayName("Livey Studio");
 	QApplication::setApplicationVersion(LS_VERSION);
 	QApplication::setOrganizationName(QString());
 	QApplication::setLayoutDirection(Qt::RightToLeft);
@@ -130,7 +130,7 @@ int main(int argc, char *argv[])
 
 	QString error;
 	if (!ObsCore::get().startup(error)) {
-		QMessageBox::critical(nullptr, "live.studio", error);
+		QMessageBox::critical(nullptr, "Livey Studio", error);
 		ObsCore::get().shutdown();
 		return 1;
 	}

@@ -204,10 +204,10 @@ void LoopbackOAuth::cancel()
 static void respond(QTcpSocket *sock, bool ok)
 {
 	const QString title = ok ? QStringLiteral("تم تسجيل الدخول") : QStringLiteral("ما زبط تسجيل الدخول");
-	const QString text = ok ? QStringLiteral("ارجع لبرنامج live.studio، فيك تسكّر هالصفحة.")
-				: QStringLiteral("ارجع لبرنامج live.studio وجرّب مرة تانية.");
+	const QString text = ok ? QStringLiteral("ارجع لبرنامج Livey Studio، فيك تسكّر هالصفحة.")
+				: QStringLiteral("ارجع لبرنامج Livey Studio وجرّب مرة تانية.");
 	const QByteArray html = QStringLiteral(
-		"<!doctype html><html lang=\"ar\" dir=\"rtl\"><meta charset=\"utf-8\"><title>live.studio</title>"
+		"<!doctype html><html lang=\"ar\" dir=\"rtl\"><meta charset=\"utf-8\"><title>Livey Studio</title>"
 		"<body style=\"background:#0d0b07;color:#f3ead3;font-family:sans-serif;display:flex;align-items:center;"
 		"justify-content:center;height:100vh;margin:0\"><div style=\"text-align:center\">"
 		"<h1 style=\"color:#f6c24a\">%1</h1><p>%2</p></div></body></html>")

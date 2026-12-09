@@ -3,8 +3,8 @@
 IDI_ICON1 ICON "icons/app.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -12,13 +12,13 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "live.studio"
-      VALUE "FileDescription", "live.studio - multistream studio"
-      VALUE "FileVersion", "0.1.0"
+      VALUE "CompanyName", "Livey"
+      VALUE "FileDescription", "Livey Studio"
+      VALUE "FileVersion", "0.2.0"
       VALUE "InternalName", "live.studio"
       VALUE "OriginalFilename", "live.studio.exe"
-      VALUE "ProductName", "live.studio"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "ProductName", "Livey Studio"
+      VALUE "ProductVersion", "0.2.0"
       VALUE "LegalCopyright", "GPL-2.0-or-later"
     END
   END

@@ -40,7 +40,7 @@
 
 MainWindow::MainWindow()
 {
-	setWindowTitle("live.studio");
+	setWindowTitle("Livey Studio");
 	setMinimumSize(1100, 700);
 
 	auto *central = new QWidget();
@@ -248,7 +248,7 @@ MainWindow::MainWindow()
 	if (askLivey || welcome)
 		QTimer::singleShot(600, this, [this, askLivey, welcome]() {
 			if (askLivey) {
-				QMessageBox box(QMessageBox::Question, QStringLiteral("أهلاً بـ live.studio"),
+				QMessageBox box(QMessageBox::Question, QStringLiteral("أهلاً بـ Livey Studio"),
 						QStringLiteral("فوت بحساب جوجل تبعك (نفس حسابك على موقع لايفي)، "
 							       "ومشاهدك وخلفياتك بتنحفظ عليه: بترجعلك على أي كمبيوتر بتفوت عليه، "
 							       "وبتشوفها كمان على livey.live."),
@@ -261,7 +261,7 @@ MainWindow::MainWindow()
 					CloudSync::get().signIn();
 			}
 			if (welcome &&
-			    QMessageBox::question(this, QStringLiteral("أهلاً بـ live.studio"),
+			    QMessageBox::question(this, QStringLiteral("أهلاً بـ Livey Studio"),
 						  QStringLiteral("بدك تربط حساباتك (يوتيوب، فيسبوك، تويتش، تيك توك…) هلق؟ "
 								 "بعد الربط بتضغط «ابدأ البث» وبيطلع البث على كلهن بنفس الوقت.")) ==
 				    QMessageBox::Yes)
@@ -284,7 +284,9 @@ QWidget *MainWindow::buildCanvasBar()
 	auto *brand = new QLabel();
 	brand->setObjectName("brand");
 	auto paintBrand = [brand]() {
-		brand->setText(QStringLiteral("<span style='color:%1;font-weight:bold'>live</span><span>.studio</span>")
+		// the Livey Studio mark: the app icon, then the name
+		brand->setText(QStringLiteral("<img src=':/icons/app.png' width='26' height='26' style='vertical-align:middle'>"
+					      "&nbsp;<span style='color:%1;font-weight:bold'>Livey</span> <span>Studio</span>")
 				       .arg(Theme::current().accentText.name()));
 	};
 	paintBrand();
@@ -588,9 +590,9 @@ void MainWindow::buildMenus()
 	tools->addAction(QStringLiteral("الاختصارات…"), this, [this]() { openSettings(SettingsDialog::Hotkeys); });
 
 	QMenu *help = m_menu->addMenu(QStringLiteral("مساعدة"));
-	help->addAction(QStringLiteral("حول live.studio"), this, [this]() {
-		QMessageBox::about(this, "live.studio",
-				   QStringLiteral("<h3>live.studio %1</h3><p>بث مباشر على كل المنصات بنفس الوقت، بشاشة عريضة وطولية.</p>"
+	help->addAction(QStringLiteral("حول Livey Studio"), this, [this]() {
+		QMessageBox::about(this, "Livey Studio",
+				   QStringLiteral("<h3>Livey Studio %1</h3><p>بث مباشر على كل المنصات بنفس الوقت، بشاشة عريضة وطولية.</p>"
 						  "<p>مبني على libobs (OBS Studio) — رخصة GPL-2.0.</p>")
 					   .arg(LS_VERSION));
 	});
@@ -720,7 +722,7 @@ void MainWindow::showMessage(const QString &text, bool error)
 {
 	statusBar()->showMessage(text, error ? 15000 : 6000);
 	if (error && !OutputManager::get().streaming())
-		QMessageBox::warning(this, "live.studio", text);
+		QMessageBox::warning(this, "Livey Studio", text);
 }
 
 void MainWindow::handleCommands(const QStringList &args)

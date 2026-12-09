@@ -585,7 +585,7 @@ QWidget *SettingsDialog::pageHotkeys()
 		form->addRow(k.second, row);
 		m_hotkeys.insert(k.first, edit);
 	}
-	form->addRow(hint(QStringLiteral("الاختصارات بتشتغل والبرنامج مفتوح. وفي اختصار على سطح المكتب «live.studio — تسجيل فوري» "
+	form->addRow(hint(QStringLiteral("الاختصارات بتشتغل والبرنامج مفتوح. وفي اختصار على سطح المكتب «Livey Studio — تسجيل فوري» "
 					 "واختصاره Ctrl+Alt+R، بيفتح البرنامج وبيبلّش التسجيل بكبسة وحدة، حتى لو البرنامج مسكّر.")));
 	return scrollPage(w);
 }
@@ -604,7 +604,7 @@ QWidget *SettingsDialog::pageAdvanced()
 	v->addWidget(openLogs);
 	v->addWidget(hint(QStringLiteral("رموز تسجيل الدخول ومفاتيح البث محفوظة بـ «مدير بيانات الاعتماد» بويندوز، مش بملف الإعدادات.")));
 	v->addStretch();
-	auto *version = new QLabel(QStringLiteral("live.studio %1 — مبني على libobs %2").arg(LS_VERSION, QT_UTF8(obs_get_version_string())));
+	auto *version = new QLabel(QStringLiteral("Livey Studio %1 — مبني على libobs %2").arg(LS_VERSION, QT_UTF8(obs_get_version_string())));
 	version->setObjectName("hint");
 	v->addWidget(version);
 	return scrollPage(w);
