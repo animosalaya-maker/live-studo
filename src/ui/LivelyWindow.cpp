@@ -27,7 +27,9 @@ static const char *key(LivelyWindow::Section s)
 
 QString LivelyWindow::url(Section section)
 {
-	return Settings::get().text(key(section), QString());
+	// livey.live is the Livey site; until it has separate addresses for the two
+	// sections, both open the site and the user moves around it inside the window
+	return Settings::get().text(key(section), QStringLiteral("https://livey.live/"));
 }
 
 void LivelyWindow::setUrl(Section section, const QString &url)
