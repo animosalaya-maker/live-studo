@@ -24,9 +24,14 @@ public:
 	void link(QWidget *parent) override;
 	void unlink() override;
 	void prepareStream(const StreamInfo &info) override;
+	void cloudToken(std::function<void(const QString &)> ok, std::function<void(const QString &)> fail) override
+	{
+		withToken(ok, fail);
+	}
 
 private:
-	void withToken(std::function<void(const QString &token)> ok);
+	// fail == nullptr: report through prepareFailed (while going live)
+	void withToken(std::function<void(const QString &token)> ok, std::function<void(const QString &)> fail = nullptr);
 	QList<QPair<QByteArray, QByteArray>> auth(const QString &token) const;
 	QString m_broadcastId;
 };

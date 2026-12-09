@@ -10,6 +10,7 @@
 #include "TransitionsPanel.h"
 #include "LivelyWindow.h"
 #include "platforms/PlatformRegistry.h"
+#include "app/CloudSync.h"
 #include "app/Settings.h"
 #include "obs/OutputManager.h"
 
@@ -24,6 +25,7 @@
 #include <memory>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QProcess>
 #include <QShortcut>
 #include "GripSplitter.h"
 #include <QSplitter>
@@ -202,6 +204,33 @@ MainWindow::MainWindow()
 		QTimer::singleShot(0, this, &MainWindow::resetLayout);
 	updateStatus();
 
+	// scenes, backgrounds and Livey links saved on the account (livey.live)
+	CloudSync &cloud = CloudSync::get();
+	connect(&cloud, &CloudSync::message, this, [this](const QString &text, bool error) {
+		if (error)
+			showMessage(text, true);
+		else
+			statusBar()->showMessage(text, 6000);
+	});
+	connect(&cloud, &CloudSync::newerOnServer, this, [this]() {
+		if (QMessageBox::question(this, QStringLiteral("مشاهدك المحفوظة"),
+					  QStringLiteral("في نسخة أحدث من مشاهدك محفوظة على حسابك (من كمبيوتر تاني). "
+							 "بدك ترجّعها هون؟ المشاهد اللي على هالكمبيوتر بتنحفظ نسخة احتياط.")) == QMessageBox::Yes)
+			CloudSync::get().pull(QStringLiteral("رجّعنا أحدث نسخة من مشاهدك."));
+	});
+	connect(&cloud, &CloudSync::restartNeeded, this, [this](const QString &why) {
+		if (OutputManager::get().streaming() || OutputManager::get().recording()) {
+			QMessageBox::information(this, QStringLiteral("مشاهدك المحفوظة"),
+						 why + QStringLiteral("\nبتظهر لما تسكّر التطبيق وترجع تفتحه بعد البث."));
+			return;
+		}
+		QMessageBox::information(this, QStringLiteral("مشاهدك المحفوظة"),
+					 why + QStringLiteral("\nالتطبيق رح يسكّر ويرجع يفتح لحاله هلق."));
+		if (QProcess::startDetached(QApplication::applicationFilePath(), {"--after-restart"}))
+			close();
+	});
+	QTimer::singleShot(1500, &cloud, [&cloud]() { cloud.start(); });
+
 	// first run: send the user to link accounts
 	if (!s.flag("app/welcomed", false)) {
 		s.setValue("app/welcomed", true);
@@ -239,6 +268,7 @@ QWidget *MainWindow::buildCanvasBar()
 
 	auto *seg = new QWidget();
 	seg->setObjectName("segBar");
+	seg->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed); // never squeezed
 	seg->setAttribute(Qt::WA_StyledBackground);
 	auto *sh = new QHBoxLayout(seg);
 	sh->setContentsMargins(4, 4, 4, 4);
@@ -394,6 +424,7 @@ QWidget *MainWindow::buildLivelyBar(QWidget *parent)
 	auto *tag = new QLabel(QStringLiteral("لايفي"));
 	tag->setObjectName("livelyTag");
 	h->addWidget(tag);
+	m_livelyTag = tag;
 	const QPair<QString, LivelyWindow::Section> items[] = {
 		{QStringLiteral("المشاهد"), LivelyWindow::Scenes},
 		{QStringLiteral("الباكجات"), LivelyWindow::Packages},
@@ -413,6 +444,9 @@ QWidget *MainWindow::buildLivelyBar(QWidget *parent)
 void MainWindow::placeLivelyBar()
 {
 	QWidget *top = menuWidget();
+	// narrow window: drop the «لايفي» word first, so the 16:9 / 9:16 switch never gets squeezed
+	m_livelyTag->setVisible(top->width() >= 1280);
+	m_brand->setVisible(top->width() >= 1200); // then the app name, at the smallest sizes
 	// physical left edge of the bar if it were centred, minus what is already left of it
 	const int want = (top->width() - m_lively->width()) / 2;
 	const int badge = m_liveBadge->isVisibleTo(top) ? m_liveBadge->sizeHint().width() + 10 : 0;
@@ -446,6 +480,26 @@ void MainWindow::buildMenus()
 	QMenu *accounts = m_menu->addMenu(QStringLiteral("الحسابات"));
 	accounts->addAction(QStringLiteral("ربط المنصات…"), this, [this]() { openSettings(SettingsDialog::Accounts); });
 	accounts->addAction(QStringLiteral("عنوان ووصف البث…"), this, [this]() { openSettings(SettingsDialog::Stream); });
+	accounts->addSeparator();
+	accounts->addAction(QStringLiteral("احفظ مشاهدي على حسابي هلق"), this, [this]() {
+		if (!CloudSync::get().account()) {
+			QMessageBox::information(this, QStringLiteral("حفظ المشاهد"),
+						 QStringLiteral("سجّل دخول بيوتيوب أو تويتش أو فيسبوك أول، وبتنحفظ مشاهدك على حسابك."));
+			return;
+		}
+		ObsCore::get().saveCollection(); // the upload follows a few seconds after
+		CloudSync::get().pushNow();
+	});
+	accounts->addAction(QStringLiteral("رجّع مشاهدي المحفوظة على حسابي…"), this, [this]() {
+		if (!CloudSync::get().account()) {
+			QMessageBox::information(this, QStringLiteral("مشاهدي المحفوظة"), QStringLiteral("سجّل دخول بحسابك أول."));
+			return;
+		}
+		if (QMessageBox::question(this, QStringLiteral("مشاهدي المحفوظة"),
+					  QStringLiteral("بدك ترجّع المشاهد المحفوظة على حسابك مكان اللي هون؟ "
+							 "اللي هون بينحفظ نسخة احتياط.")) == QMessageBox::Yes)
+			CloudSync::get().pull(QStringLiteral("رجّعنا مشاهدك المحفوظة."));
+	});
 
 	QMenu *tools = m_menu->addMenu(QStringLiteral("أدوات"));
 	tools->addAction(QStringLiteral("الكاميرا الافتراضية"), this, [this]() {

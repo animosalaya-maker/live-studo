@@ -668,7 +668,8 @@ void ObsCore::saveCollection()
 	}
 	obs_data_set_array(root, "global_audio", audio);
 
-	obs_data_save_json_safe(root, collectionPath().toUtf8().constData(), "tmp", "bak");
+	if (obs_data_save_json_safe(root, collectionPath().toUtf8().constData(), "tmp", "bak"))
+		emit collectionSaved();
 }
 
 bool ObsCore::loadCollection()

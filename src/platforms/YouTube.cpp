@@ -79,11 +79,17 @@ void YouTube::unlink()
 	emit linkChanged();
 }
 
-void YouTube::withToken(std::function<void(const QString &)> ok)
+void YouTube::withToken(std::function<void(const QString &)> ok, std::function<void(const QString &)> fail)
 {
+	auto report = [this, fail](const QString &m) {
+		if (fail)
+			fail(m);
+		else
+			emit prepareFailed(m);
+	};
 	TokenSet t = loadTokens();
 	if (!t.valid()) {
-		emit prepareFailed(QStringLiteral("سجّل دخول بيوتيوب من الإعدادات ← الحسابات."));
+		report(QStringLiteral("سجّل دخول بيوتيوب من الإعدادات ← الحسابات."));
 		return;
 	}
 	if (!t.expired()) {
@@ -95,9 +101,9 @@ void YouTube::withToken(std::function<void(const QString &)> ok)
 	form.addQueryItem("refresh_token", t.refresh);
 	form.addQueryItem("client_id", LS_GOOGLE_CLIENT_ID);
 	form.addQueryItem("client_secret", LS_GOOGLE_CLIENT_SECRET);
-	Net::postForm(QUrl(kTokenUrl), form, {}, [this, t, ok](bool success, int, const QJsonObject &body, const QString &err) {
+	Net::postForm(QUrl(kTokenUrl), form, {}, [this, t, ok, report](bool success, int, const QJsonObject &body, const QString &err) {
 		if (!success) {
-			emit prepareFailed(QStringLiteral("انتهت صلاحية دخول يوتيوب، سجّل دخول من جديد. (%1)").arg(err));
+			report(QStringLiteral("انتهت صلاحية دخول يوتيوب، سجّل دخول من جديد. (%1)").arg(err));
 			return;
 		}
 		const TokenSet fresh = TokenSet::fromReply(body, t.refresh);

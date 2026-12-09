@@ -101,6 +101,7 @@ signals:
 	void sourcesChanged();
 	void audioSourcesChanged();
 	void canvasModeChanged(CanvasMode m);
+	void collectionSaved(); // scenes.json was written
 
 private:
 	ObsCore() = default;

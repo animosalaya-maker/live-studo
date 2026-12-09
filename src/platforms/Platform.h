@@ -6,6 +6,7 @@
 #include <QColor>
 #include <QObject>
 #include <QString>
+#include <functional>
 
 class QWidget;
 
@@ -55,6 +56,14 @@ public:
 	virtual void prepareStream(const StreamInfo &info) = 0;
 	// Called after the stream stopped (end the broadcast if the API needs it).
 	virtual void finishStream() {}
+
+	// A current access token for this account (refreshed when needed), for
+	// live.studio's cloud save. Login platforms only; never shows an error itself.
+	virtual void cloudToken(std::function<void(const QString &token)> ok, std::function<void(const QString &error)> fail)
+	{
+		Q_UNUSED(ok);
+		fail(QStringLiteral("هالحساب ما بيدعم الحفظ"));
+	}
 
 	virtual Canvas defaultCanvas() const { return Canvas::Wide; }
 	// Highest video bitrate (kbps) the platform takes reliably; 0 = no limit.

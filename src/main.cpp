@@ -1,3 +1,4 @@
+#include "app/CloudSync.h"
 #include "app/Settings.h"
 #include "obs/ObsCore.h"
 #include "obs/OutputManager.h"
@@ -14,6 +15,7 @@
 #include <QLocalSocket>
 #include <QMessageBox>
 #include <QMutex>
+#include <QThread>
 #include <QTranslator>
 #include <cstdarg>
 #include <cstdio>
@@ -98,7 +100,18 @@ int main(int argc, char *argv[])
 	// also when started from a shortcut or another folder.
 	QDir::setCurrent(QApplication::applicationDirPath());
 #endif
-	if (forwardToRunningInstance(args))
+	if (args.contains("--after-restart")) {
+		// restarted by the app itself (e.g. scenes downloaded from the account):
+		// wait for the old window to close instead of handing over to it
+		for (int i = 0; i < 50; i++) {
+			QLocalSocket probe;
+			probe.connectToServer(kInstanceName);
+			if (!probe.waitForConnected(100))
+				break;
+			probe.disconnectFromServer();
+			QThread::msleep(200);
+		}
+	} else if (forwardToRunningInstance(args))
 		return 0;
 
 	// Arabic for Qt's own buttons (Yes/No, OK/Cancel, file dialogs).
@@ -111,6 +124,9 @@ int main(int argc, char *argv[])
 	UiSounds::install(app);
 	openLog();
 	blog(LOG_INFO, "[live.studio] version %s, libobs %s", LS_VERSION, obs_get_version_string());
+
+	// scenes downloaded from the account before the restart replace the local ones now
+	CloudSync::applyPendingCollection();
 
 	QString error;
 	if (!ObsCore::get().startup(error)) {
