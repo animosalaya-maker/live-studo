@@ -12,6 +12,8 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QCheckBox>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QSlider>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -363,6 +365,50 @@ QWidget *SettingsDialog::accountRow(Platform *p)
 	});
 	connect(p, &Platform::linkChanged, row, refresh);
 	connect(p, &Platform::linkProgress, row, [status](const QString &m) { status->setText(m); });
+	// the code to type on the platform's page: big, copied already, so the browser opening on top can't hide it
+	connect(p, &Platform::linkCode, row, [this, p](const QString &code, const QString &url) {
+		if (code.isEmpty())
+			return;
+		QGuiApplication::clipboard()->setText(code);
+		auto *dlg = new QDialog(this);
+		dlg->setAttribute(Qt::WA_DeleteOnClose);
+		dlg->setWindowTitle(QStringLiteral("ربط %1").arg(p->name()));
+		auto *v = new QVBoxLayout(dlg);
+		auto *t1 = new QLabel(QStringLiteral("بصفحة %1 اللي انفتحت، الصق هالرمز (هو منسوخ، كبس Ctrl+V) وكمّل الموافقة:").arg(p->name()));
+		t1->setWordWrap(true);
+		v->addWidget(t1);
+		auto *big = new QLabel(code);
+		big->setAlignment(Qt::AlignCenter);
+		big->setTextInteractionFlags(Qt::TextSelectableByMouse);
+		big->setLayoutDirection(Qt::LeftToRight);
+		big->setStyleSheet("font-size: 34px; font-weight: 700; letter-spacing: 4px; padding: 14px;");
+		v->addWidget(big);
+		auto *t2 = new QLabel(QStringLiteral("بعد ما توافق، البرنامج بيعرف لحاله وبتنسكّر هالنافذة."));
+		t2->setObjectName("hint");
+		t2->setWordWrap(true);
+		v->addWidget(t2);
+		auto *row2 = new QHBoxLayout();
+		auto *copy = new QPushButton(QStringLiteral("نسخ الرمز"));
+		auto *open = new QPushButton(QStringLiteral("افتح صفحة %1").arg(p->name()));
+		open->setObjectName("primary");
+		auto *close = new QPushButton(QStringLiteral("سكّر"));
+		row2->addWidget(open);
+		row2->addWidget(copy);
+		row2->addStretch(1);
+		row2->addWidget(close);
+		v->addLayout(row2);
+		connect(copy, &QPushButton::clicked, dlg, [code, copy]() {
+			QGuiApplication::clipboard()->setText(code);
+			copy->setText(QStringLiteral("انّسخ ✓"));
+		});
+		connect(open, &QPushButton::clicked, dlg, [url]() { QDesktopServices::openUrl(QUrl(url)); });
+		connect(close, &QPushButton::clicked, dlg, &QDialog::close);
+		connect(p, &Platform::linkChanged, dlg, &QDialog::close);
+		connect(p, &Platform::linkFailed, dlg, &QDialog::close);
+		dlg->show();
+		dlg->raise();
+		dlg->activateWindow();
+	});
 	connect(p, &Platform::linkFailed, row, [this, p, status, refresh](const QString &m) {
 		refresh();
 		status->setText(m);

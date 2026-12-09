@@ -54,6 +54,7 @@ void Twitch::link(QWidget *)
 			      }
 			      const QString deviceCode = d["device_code"].toString();
 			      emit linkProgress(QStringLiteral("انفتح المتصفح. إذا طلب رمز، اكتب: %1").arg(d["user_code"].toString()));
+			      emit linkCode(d["user_code"].toString(), d["verification_uri"].toString());
 			      QDesktopServices::openUrl(QUrl(d["verification_uri"].toString()));
 
 			      if (m_poller) {

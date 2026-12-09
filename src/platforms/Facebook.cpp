@@ -94,6 +94,7 @@ void Facebook::link(QWidget *)
 			      const QString code = d["code"].toString();
 			      const QString userCode = d["user_code"].toString();
 			      emit linkProgress(QStringLiteral("انفتح المتصفح. اكتب هالرمز بصفحة فيسبوك: %1").arg(userCode));
+			      emit linkCode(userCode, d["verification_uri"].toString());
 			      QDesktopServices::openUrl(QUrl(d["verification_uri"].toString() + "?user_code=" + userCode));
 
 			      if (m_poller) {

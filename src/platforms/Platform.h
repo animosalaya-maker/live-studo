@@ -113,6 +113,8 @@ signals:
 	void linkFailed(const QString &message);
 	// Shown while linking, e.g. a device code the user must type.
 	void linkProgress(const QString &message);
+	// Device sign-in (Facebook, Twitch): the code to type on the page at url.
+	void linkCode(const QString &code, const QString &url);
 	void prepared(const StreamEndpoint &endpoint);
 	void prepareFailed(const QString &message);
 
