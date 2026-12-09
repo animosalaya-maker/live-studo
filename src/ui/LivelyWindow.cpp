@@ -169,9 +169,9 @@ LivelyWindow::LivelyWindow(QWidget *parent) : QDialog(parent)
 	m_title = new QLabel();
 	m_title->setObjectName("muted");
 	m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-	auto *add = new QPushButton(QStringLiteral("＋ أضف هالصفحة للبث"));
+	auto *add = new QPushButton(QStringLiteral("＋ أضف مشهدي للبث"));
 	add->setObjectName("primary");
-	add->setToolTip(QStringLiteral("بتنحط الصفحة المفتوحة (واجهة أو تنبيهات) بالمشهد الحالي فوق كل شي"));
+	add->setToolTip(QStringLiteral("بينحط مشهدك اللي عملته بلايفي (نفس «انسخ رابط المشهد») بالمشهد الحالي فوق كل شي"));
 	bar->addWidget(scenes);
 	bar->addWidget(packages);
 	bar->addWidget(reload);
@@ -256,6 +256,18 @@ void LivelyWindow::onTitle(const QString &title)
 		cloud.signIn();
 		return;
 	}
+	if (title.startsWith(QStringLiteral("LS|add|"))) {
+		const int w = title.section('|', 2, 2).toInt(), h = title.section('|', 3, 3).toInt();
+		const QUrl u(title.section('|', 4, -1));
+		if (w < 100 || h < 100 || w > 4096 || h > 4096 || u.host() != QUrl(CloudSync::server()).host() ||
+		    u.path() != QStringLiteral("/overlay")) {
+			QMessageBox::information(this, QStringLiteral("لايفي"),
+						 QStringLiteral("افتح لوحة التحكم بلايفي (وإنت فايت بحسابك) وبعدين كبس «أضف للبث»."));
+			return;
+		}
+		addPage(u.toString(), w, h);
+		return;
+	}
 	if (title.startsWith(QStringLiteral("LS|open|"))) {
 		// only Livey's own pages go to the real browser
 		const QUrl u(title.mid(8));
@@ -277,17 +289,32 @@ void LivelyWindow::addCurrentPageToStream()
 	const QString page = m_currentUrl.isEmpty() ? url(Scenes) : m_currentUrl;
 	if (page.isEmpty())
 		return;
+	const QUrl u(page);
+	if (u.host() == QUrl(CloudSync::server()).host() && u.path() != QStringLiteral("/overlay")) {
+		// the Livey dashboard itself is no overlay: ask the page for its scene link
+		// (the one «انسخ رابط المشهد» copies) and its size; onTitle() adds it
+		m_web->executeJavaScript(
+			"(function(){var t=document.title,m='LS|add|0|0|';try{var s=(typeof S!=='undefined'&&S&&S.scene2)||{};"
+			"var w=s.W||(typeof EW==='number'?EW:1080),h=s.H||(typeof EH==='number'?EH:1920);"
+			"m='LS|add|'+w+'|'+h+'|'+ov('scene2')}catch(e){}document.title=m;setTimeout(function(){document.title=t},300)})()");
+		return;
+	}
+	addPage(page, 1920, 1080);
+}
+
+void LivelyWindow::addPage(const QString &page, int width, int height)
+{
 	OBSDataAutoRelease settings = obs_data_create();
 	obs_data_set_string(settings, "url", page.toUtf8().constData());
-	obs_data_set_int(settings, "width", 1920);
-	obs_data_set_int(settings, "height", 1080);
+	obs_data_set_int(settings, "width", width);
+	obs_data_set_int(settings, "height", height);
 	obs_data_set_bool(settings, "reroute_audio", true); // alert sounds go through the mixer
-	obs_source_t *src = ObsCore::get().addSource("browser_source", QStringLiteral("لايفي"), settings);
+	obs_source_t *src = ObsCore::get().addSource("browser_source", QStringLiteral("مشهد لايفي"), settings);
 	if (!src) {
 		QMessageBox::warning(this, QStringLiteral("لايفي"), QStringLiteral("ما قدرت ضيف الصفحة. تأكد إنه في مشهد مفتوح."));
 		return;
 	}
 	QMessageBox::information(this, QStringLiteral("لايفي"),
-				 QStringLiteral("انضافت الصفحة للمشهد الحالي فوق كل شي. "
-						"إذا بدك تغيّر حجمها أو مكانها، اسحبها بالمعاينة."));
+				 QStringLiteral("انضاف مشهد لايفي للمشهد الحالي فوق كل شي.\n"
+						"إذا عدّلت المشهد بلايفي، كبس «حفظ» هونيك وبيتحدّث بالبث لحاله."));
 }

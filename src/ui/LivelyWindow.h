@@ -36,6 +36,7 @@ private:
 	// Loads a page; on the Livey site, logged in with the app's Livey account first.
 	void load(const QString &url);
 	void addCurrentPageToStream();
+	void addPage(const QString &page, int width, int height);
 
 	QCefWidget *m_web = nullptr;
 	QLabel *m_title;
