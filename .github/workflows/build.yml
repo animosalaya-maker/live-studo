@@ -98,12 +98,24 @@ jobs:
           Copy-Item C:\obs\bin $pkg -Recurse
           Copy-Item C:\obs\obs-plugins $pkg -Recurse
           Copy-Item C:\obs\data $pkg -Recurse
+          # libobs' own DLLs (FFmpeg, x264, curl, srt, ...) come from obs-deps and are
+          # not part of "cmake --install": take them from the same obs-deps release
+          # the libobs build used (OBS 30.2.3 -> 2024-05-08)
+          $deps = "$env:RUNNER_TEMP\obs-deps"
+          Invoke-WebRequest https://github.com/obsproject/obs-deps/releases/download/2024-05-08/windows-deps-2024-05-08-x64.zip -OutFile "$deps.zip"
+          Expand-Archive "$deps.zip" -DestinationPath $deps -Force
+          Copy-Item "$deps\bin\*.dll" "$pkg\bin\64bit\" -Force
           Copy-Item build\RelWithDebInfo\live.studio.exe "$pkg\bin\64bit\"
           Copy-Item build\RelWithDebInfo\live.studio.pdb "$pkg\bin\64bit\" -ErrorAction SilentlyContinue
           # OBS's own UI-only plugins are not needed
           Remove-Item "$pkg\obs-plugins\64bit\frontend-tools.*","$pkg\obs-plugins\64bit\obs-websocket.*" -ErrorAction SilentlyContinue
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-compiler-runtime --no-opengl-sw --no-system-d3d-compiler `
             --translations ar,en "$pkg\bin\64bit\live.studio.exe"
+          # never ship a package that cannot start: the DLLs obs.dll needs must be there
+          $need = 'avcodec-61','avformat-61','avutil-59','swscale-8','swresample-5','avfilter-10','avdevice-61','obs','w32-pthreads','Qt6Core','Qt6Widgets','Qt6Network'
+          $missing = $need | Where-Object { -not (Test-Path "$pkg\bin\64bit\$_.dll") }
+          if ($missing) { throw "missing in the package: $($missing -join ', ')" }
+          if (-not (Test-Path "$pkg\obs-plugins\64bit\libcef.dll")) { throw "missing in the package: libcef.dll" }
           Invoke-WebRequest https://aka.ms/vs/17/release/vc_redist.x64.exe -OutFile dist\vc_redist.x64.exe
 
       - name: Installer
