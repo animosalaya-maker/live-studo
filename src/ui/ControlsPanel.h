@@ -17,7 +17,6 @@ public:
 
 signals:
 	void settingsRequested();
-	void exitRequested();
 
 private:
 	void refresh();

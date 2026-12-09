@@ -123,7 +123,20 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent)
 		accept();
 	});
 	connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-	layout->addWidget(buttons);
+	// leaving the app: here, away from the studio buttons, so it is never clicked by mistake
+	// (at the far side of the row, apart from «حفظ» and «إلغاء»)
+	auto *exit = new QPushButton(QStringLiteral("خروج من البرنامج"));
+	exit->setObjectName("danger");
+	exit->setAutoDefault(false);
+	connect(exit, &QPushButton::clicked, this, [this]() {
+		emit exitRequested();
+		reject();
+	});
+	auto *bottom = new QHBoxLayout();
+	bottom->addWidget(exit);
+	bottom->addStretch(1);
+	bottom->addWidget(buttons);
+	layout->addLayout(bottom);
 }
 
 void SettingsDialog::addPage(const QString &name, QWidget *page)

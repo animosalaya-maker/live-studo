@@ -32,8 +32,6 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	m_saveReplay = Theme::iconButton("save", QStringLiteral("احفظ آخر ثواني (الإعادة الفورية)"));
 	m_vcam = new QPushButton();
 	auto *settings = new QPushButton(QStringLiteral("الإعدادات"));
-	auto *exit = new QPushButton(QStringLiteral("خروج"));
-	exit->setObjectName("danger");
 
 	// the buttons scroll when the panel is made short, so the preview above can
 	// be dragged as big as the user likes
@@ -49,11 +47,7 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	bl->addLayout(replayRow);
 	bl->addWidget(m_vcam);
 	bl->addStretch();
-	auto *bottomRow = new QHBoxLayout();
-	bottomRow->setSpacing(5);
-	bottomRow->addWidget(settings, 1);
-	bottomRow->addWidget(exit, 1);
-	bl->addLayout(bottomRow);
+	bl->addWidget(settings); // «خروج» lives inside the settings, out of the way of a stray click
 	auto *scroll = new QScrollArea();
 	scroll->setWidgetResizable(true);
 	scroll->setFrameShape(QFrame::NoFrame);
@@ -87,7 +81,6 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 		refresh();
 	});
 	connect(settings, &QPushButton::clicked, this, &ControlsPanel::settingsRequested);
-	connect(exit, &QPushButton::clicked, this, &ControlsPanel::exitRequested);
 
 	connect(&out, &OutputManager::streamingChanged, this, &ControlsPanel::refresh);
 	connect(&out, &OutputManager::recordingChanged, this, &ControlsPanel::refresh);

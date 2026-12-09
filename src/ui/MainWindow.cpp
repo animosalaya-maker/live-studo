@@ -167,7 +167,6 @@ MainWindow::MainWindow()
 	connect(&ObsCore::get(), &ObsCore::currentSceneChanged, this, [this]() { selectSource(nullptr); });
 	connect(&ObsCore::get(), &ObsCore::canvasModeChanged, this, &MainWindow::applyCanvasMode);
 	connect(m_controls, &ControlsPanel::settingsRequested, this, [this]() { openSettings(); });
-	connect(m_controls, &ControlsPanel::exitRequested, this, &QWidget::close);
 
 	OutputManager &out = OutputManager::get();
 	connect(&out, &OutputManager::message, this, &MainWindow::showMessage);
@@ -681,8 +680,12 @@ void MainWindow::openSettings(int page)
 	SettingsDialog dlg(this);
 	dlg.showPage(SettingsDialog::Page(page));
 	connect(&dlg, &SettingsDialog::hotkeysChanged, this, &MainWindow::setupHotkeys);
+	bool quit = false;
+	connect(&dlg, &SettingsDialog::exitRequested, this, [&quit]() { quit = true; });
 	dlg.exec();
 	updateStatus();
+	if (quit)
+		QTimer::singleShot(0, this, &QWidget::close); // asks first if a stream or recording is running
 }
 
 void MainWindow::selectSource(obs_source_t *src)

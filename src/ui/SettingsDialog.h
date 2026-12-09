@@ -29,6 +29,8 @@ public:
 
 signals:
 	void hotkeysChanged();
+	// «خروج من البرنامج» at the bottom of the window
+	void exitRequested();
 
 private:
 	QWidget *pageGeneral();
