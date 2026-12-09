@@ -12,7 +12,6 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
-#include <QEvent>
 #include <QScrollArea>
 #include <QSlider>
 #include <QTimer>
@@ -28,8 +27,9 @@ LevelMeter::LevelMeter(QWidget *parent) : QWidget(parent)
 {
 	m_level[0] = kMinDb;
 	m_level[1] = kMinDb;
-	setMinimumWidth(14);
-	setMinimumHeight(40);
+	setMinimumWidth(60);
+	setFixedHeight(9);
+	setLayoutDirection(Qt::LeftToRight);
 }
 
 void LevelMeter::setLevels(float l, float r)
@@ -62,34 +62,31 @@ static float dbToPos(float db)
 void LevelMeter::paintEvent(QPaintEvent *)
 {
 	QPainter p(this);
-	const int h = height();
-	const int barW = (width() - 2) / 2;
+	const int w = width();
+	const int barH = (height() - 1) / 2;
 	const Theme::Palette &t = Theme::current();
-	p.fillRect(rect(), t.raised);
+	const QColor ok = m_muted ? t.disabled : Theme::ok;
+	const QColor warn = m_muted ? t.disabled : QColor("#f6c24a");
+	const QColor hot = m_muted ? t.muted : Theme::live;
 	for (int ch = 0; ch < 2; ch++) {
-		const int x = ch * (barW + 2);
-		const QRect bar(x, 0, barW, h);
-		p.fillRect(bar, t.input);
-		const int filled = int(dbToPos(m_shown[ch]) * h);
-		QLinearGradient g(0, h, 0, 0);
-		const QColor ok = m_muted ? t.disabled : Theme::ok;
-		const QColor warn = m_muted ? t.disabled : QColor("#f6c24a");
-		const QColor hot = m_muted ? t.muted : Theme::live;
+		const int y = ch * (barH + 1);
+		p.fillRect(QRect(0, y, w, barH), t.input);
+		const int filled = int(dbToPos(m_shown[ch]) * w);
+		QLinearGradient g(0, 0, w, 0);
 		g.setColorAt(0.0, ok);
 		g.setColorAt(dbToPos(-20.0f), ok);
 		g.setColorAt(dbToPos(-9.0f), warn);
 		g.setColorAt(1.0, hot);
-		p.fillRect(QRect(x, h - filled, barW, filled), g);
-		const int holdY = h - int(dbToPos(m_hold[ch]) * h);
-		p.fillRect(QRect(x, std::max(0, holdY - 1), barW, 2), m_hold[ch] > -9.0f ? Theme::live : t.text);
+		p.fillRect(QRect(0, y, filled, barH), g);
+		const int holdX = int(dbToPos(m_hold[ch]) * w);
+		p.fillRect(QRect(std::max(0, holdX - 1), y, 2, barH), m_hold[ch] > -9.0f ? Theme::live : t.text);
 	}
 	// scale ticks every 10 dB
 	QColor tick = t.text;
-	tick.setAlpha(30);
-	p.setPen(tick);
+	tick.setAlpha(40);
 	for (int db = -10; db > int(kMinDb); db -= 10) {
-		const int y = h - int(dbToPos(float(db)) * h);
-		p.drawLine(0, y, width(), y);
+		const int x = int(dbToPos(float(db)) * w);
+		p.fillRect(QRect(x, 0, 1, height()), tick);
 	}
 }
 
@@ -97,57 +94,49 @@ void LevelMeter::paintEvent(QPaintEvent *)
 
 MixerStrip::MixerStrip(obs_source_t *source, QWidget *parent) : QFrame(parent), m_source(source)
 {
-	setFixedWidth(90);
 	auto *v = new QVBoxLayout(this);
-	v->setContentsMargins(5, 6, 5, 6);
-	v->setSpacing(4);
+	v->setContentsMargins(8, 5, 8, 5);
+	v->setSpacing(3);
 
+	auto *top = new QHBoxLayout();
+	top->setSpacing(6);
 	m_name = new QLabel(QT_UTF8(obs_source_get_name(source)));
-	m_name->setAlignment(Qt::AlignCenter);
-	m_name->setWordWrap(true);
 	m_name->setObjectName("stripName");
 	m_name->setToolTip(m_name->text());
-	m_name->setFixedHeight(m_name->fontMetrics().height() * 2 + 4); // same height for every strip
-
-	v->addWidget(m_name);
-
+	m_name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // long names get clipped, never widen the row
 	m_db = new QLabel();
-	m_db->setAlignment(Qt::AlignCenter);
 	m_db->setObjectName("stripDb");
-	v->addWidget(m_db);
+	top->addWidget(m_name, 1);
+	top->addWidget(m_db);
+	v->addLayout(top);
 
-	auto *mid = new QHBoxLayout();
-	mid->setSpacing(6);
 	m_meter = new LevelMeter();
-	m_slider = new QSlider(Qt::Vertical);
+	v->addWidget(m_meter);
+
+	auto *row = new QHBoxLayout();
+	row->setContentsMargins(0, 0, 0, 0);
+	row->setSpacing(3);
+	m_slider = new QSlider(Qt::Horizontal);
 	m_slider->setRange(0, 1000);
 	m_slider->setToolTip(QStringLiteral("ارفع / وطّي الصوت"));
-	mid->addStretch();
-	mid->addWidget(m_meter);
-	mid->addWidget(m_slider);
-	mid->addStretch();
-	// meter on the left of the fader whatever the UI direction
-	auto *midBox = new QWidget();
-	midBox->setLayoutDirection(Qt::LeftToRight);
-	midBox->setLayout(mid);
-	v->addWidget(midBox, 1);
-
-	auto *buttons = new QHBoxLayout();
-	buttons->setSpacing(2);
 	m_mute = Theme::iconButton("speaker", QStringLiteral("كتم"));
 	m_mute->setCheckable(true);
 	auto *fx = Theme::iconButton("filter", QStringLiteral("فلاتر الصوت"));
 	auto *more = Theme::iconButton("dots", QStringLiteral("خيارات"));
-	for (QToolButton *b : {m_mute, fx, more}) { // smaller round buttons so three fit in a strip
-		b->setFixedSize(24, 24);
-		b->setIconSize(QSize(14, 14));
+	for (QToolButton *b : {m_mute, fx, more}) {
+		b->setFixedSize(22, 22);
+		b->setIconSize(QSize(12, 12));
 	}
-	buttons->addStretch();
-	buttons->addWidget(m_mute);
-	buttons->addWidget(fx);
-	buttons->addWidget(more);
-	buttons->addStretch();
-	v->addLayout(buttons);
+	row->addWidget(m_slider, 1);
+	row->addSpacing(4);
+	row->addWidget(m_mute);
+	row->addWidget(fx);
+	row->addWidget(more);
+	// meter and fader both grow left→right whatever the UI direction
+	auto *rowBox = new QWidget();
+	rowBox->setLayoutDirection(Qt::LeftToRight);
+	rowBox->setLayout(row);
+	v->addWidget(rowBox);
 
 	m_fader = obs_fader_create(OBS_FADER_LOG);
 	obs_fader_attach_source(m_fader, source);
@@ -332,12 +321,13 @@ MixerPanel::MixerPanel(QWidget *parent) : QFrame(parent)
 
 	auto *scroll = new QScrollArea();
 	scroll->setWidgetResizable(true);
-	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-	scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	scroll->setFrameShape(QFrame::NoFrame);
+	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 	auto *content = new QWidget();
-	m_strips = new QHBoxLayout(content);
+	m_strips = new QVBoxLayout(content);
 	m_strips->setContentsMargins(0, 0, 0, 0);
-	m_strips->setSpacing(6);
+	m_strips->setSpacing(5);
 	m_empty = new QLabel(QStringLiteral("ما في أصوات بالمشهد.\nاضغط + فوق لتضيف مايك أو صوت الكمبيوتر."));
 	m_empty->setAlignment(Qt::AlignCenter);
 	m_empty->setWordWrap(true);
@@ -346,19 +336,6 @@ MixerPanel::MixerPanel(QWidget *parent) : QFrame(parent)
 	m_strips->addStretch();
 	scroll->setWidget(content);
 	layout->addWidget(scroll, 1);
-	// strips always exactly as tall as the visible area (the wrapped names would
-	// otherwise make QScrollArea size them taller and hide the buttons at the bottom)
-	struct FitHeight : QObject {
-		QWidget *content;
-		FitHeight(QObject *parent, QWidget *c) : QObject(parent), content(c) {}
-		bool eventFilter(QObject *obj, QEvent *ev) override
-		{
-			if (ev->type() == QEvent::Resize)
-				content->setFixedHeight(static_cast<QWidget *>(obj)->height());
-			return false;
-		}
-	};
-	scroll->viewport()->installEventFilter(new FitHeight(scroll, content));
 
 	m_timer = new QTimer(this);
 	m_timer->setInterval(33);

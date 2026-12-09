@@ -18,15 +18,15 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 {
 	setObjectName("panel");
 	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(12, 12, 12, 12);
-	layout->setSpacing(6);
+	layout->setContentsMargins(10, 10, 10, 10);
+	layout->setSpacing(4);
 	auto *title = new QLabel(QStringLiteral("التحكم"));
 	title->setObjectName("panelTitle");
 	layout->addWidget(title);
 
 	m_stream = new QPushButton();
 	m_stream->setObjectName("primary");
-	m_stream->setMinimumHeight(40);
+	m_stream->setMinimumHeight(34);
 	m_record = new QPushButton();
 	m_replay = new QPushButton();
 	m_saveReplay = Theme::iconButton("save", QStringLiteral("احفظ آخر ثواني (الإعادة الفورية)"));
@@ -40,7 +40,7 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	auto *body = new QWidget();
 	auto *bl = new QVBoxLayout(body);
 	bl->setContentsMargins(0, 2, 0, 2);
-	bl->setSpacing(6);
+	bl->setSpacing(5);
 	bl->addWidget(m_stream);
 	bl->addWidget(m_record);
 	auto *replayRow = new QHBoxLayout();
@@ -49,8 +49,11 @@ ControlsPanel::ControlsPanel(QWidget *parent) : QFrame(parent)
 	bl->addLayout(replayRow);
 	bl->addWidget(m_vcam);
 	bl->addStretch();
-	bl->addWidget(settings);
-	bl->addWidget(exit);
+	auto *bottomRow = new QHBoxLayout();
+	bottomRow->setSpacing(5);
+	bottomRow->addWidget(settings, 1);
+	bottomRow->addWidget(exit, 1);
+	bl->addLayout(bottomRow);
 	auto *scroll = new QScrollArea();
 	scroll->setWidgetResizable(true);
 	scroll->setFrameShape(QFrame::NoFrame);
@@ -145,8 +148,8 @@ void ControlsPanel::refresh()
 	auto *glow = qobject_cast<QGraphicsDropShadowEffect *>(m_stream->graphicsEffect());
 	if (!glow) {
 		glow = new QGraphicsDropShadowEffect(m_stream);
-		glow->setBlurRadius(26);
-		glow->setOffset(0, 4);
+		glow->setBlurRadius(18);
+		glow->setOffset(0, 2);
 		m_stream->setGraphicsEffect(glow);
 	}
 	QColor glowColor = streaming ? Theme::live : Theme::current().accent;
