@@ -16,7 +16,8 @@ public:
 		QString defaultServer; // empty = the user must type it
 		QString help;          // where to find the key
 		Canvas canvas = Canvas::Wide;
-		int maxKbps = 0; // 0 = no limit
+		int maxKbps = 0;   // 0 = no limit
+		QString userLabel; // non-empty: the link dialog also asks for the account name (setting "username")
 	};
 
 	KeyPlatform(const Info &info, QObject *parent = nullptr);

@@ -4,6 +4,7 @@
 #include <QString>
 
 class QCefWidget;
+struct QCef;
 class QLabel;
 
 // The Livey site (livey.live: scenes / packages, alerts) opened inside live.studio, so the
@@ -20,6 +21,9 @@ public:
 	static void openPath(const QString &path, QWidget *parent);
 
 	static QString url(Section section);
+	// The built-in browser (obs-browser), started on first use; nullptr when the
+	// build has none (e.g. Linux).
+	static QCef *browser();
 	static void setUrl(Section section, const QString &url);
 
 private slots:

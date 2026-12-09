@@ -46,6 +46,8 @@ set(LS_SOURCES
   src/platforms/Facebook.cpp
   src/platforms/Facebook.h
   src/platforms/KeyPlatform.cpp
+  src/platforms/TikTok.cpp
+  src/platforms/TikTok.h
   src/platforms/KeyPlatform.h
   src/platforms/PlatformRegistry.cpp
   src/platforms/PlatformRegistry.h

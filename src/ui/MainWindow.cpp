@@ -11,6 +11,7 @@
 #include "TransitionsPanel.h"
 #include "LivelyWindow.h"
 #include "platforms/PlatformRegistry.h"
+#include "platforms/TikTok.h"
 #include "app/CloudSync.h"
 #include "app/Settings.h"
 #include "obs/OutputManager.h"
@@ -665,6 +666,11 @@ void MainWindow::buildMenus()
 			showMessage(err, true);
 	});
 	tools->addAction(QStringLiteral("الاختصارات…"), this, [this]() { openSettings(SettingsDialog::Hotkeys); });
+	// the hidden page the TikTok comments are read from, e.g. when TikTok asks for a check
+	tools->addAction(QStringLiteral("صفحة تعليقات تيك توك"), this, []() {
+		if (auto *tt = qobject_cast<TikTok *>(PlatformRegistry::get().byId("tiktok")))
+			tt->showChatPage();
+	});
 
 	QMenu *help = m_menu->addMenu(QStringLiteral("مساعدة"));
 	help->addAction(QStringLiteral("حول Livey Studio"), this, [this]() {

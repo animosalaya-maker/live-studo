@@ -62,6 +62,13 @@ void KeyPlatform::link(QWidget *parent)
 	else
 		serverEdit->hide();
 	form->addRow(QStringLiteral("مفتاح البث"), keyEdit);
+	QLineEdit *userEdit = nullptr;
+	if (!m_info.userLabel.isEmpty()) {
+		userEdit = new QLineEdit(setting("username"));
+		userEdit->setLayoutDirection(Qt::LeftToRight);
+		userEdit->setPlaceholderText("@name");
+		form->addRow(m_info.userLabel, userEdit);
+	}
 	layout->addLayout(form);
 	auto *once = new QLabel(QStringLiteral("بتحطه مرة وحدة بس. بينحفظ بأمان على جهازك وبيشتغل تلقائياً مع كل بث."));
 	once->setObjectName("hint");
@@ -81,6 +88,8 @@ void KeyPlatform::link(QWidget *parent)
 		emit linkFailed(QStringLiteral("لازم تكتب عنوان الخادم ومفتاح البث."));
 		return;
 	}
+	if (userEdit)
+		setSetting("username", userEdit->text().trimmed());
 	setCredentials(serverEdit->text(), keyEdit->text());
 }
 

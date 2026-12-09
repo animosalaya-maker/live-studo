@@ -53,6 +53,11 @@ static QCef *cef()
 	return s_cef;
 }
 
+QCef *LivelyWindow::browser()
+{
+	return cef();
+}
+
 void LivelyWindow::open(Section section, QWidget *parent)
 {
 	QString address = url(section);
