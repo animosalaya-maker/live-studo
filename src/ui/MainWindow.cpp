@@ -387,7 +387,7 @@ QWidget *MainWindow::buildPlatformsPanel()
 			       : c.signingIn() ? QStringLiteral("عم نستنى موافقتك…")
 					       : QStringLiteral("احفظ مشاهدك بلايفي"));
 		livey->setToolTip(c.signedIn() ? QStringLiteral("حساب لايفي: %1\nكبس لتشوف مشاهدك على موقع لايفي").arg(c.accountName())
-					       : QStringLiteral("سجّل دخول بحساب لايفي، ومشاهدك وخلفياتك بترجعلك على أي كمبيوتر"));
+					       : QStringLiteral("فوت على لايفي بحساب جوجل (مرة وحدة)، ومشاهدك وخلفياتك بترجعلك على أي كمبيوتر"));
 	};
 	showLivey();
 	v->addWidget(livey);
@@ -507,7 +507,7 @@ void MainWindow::buildMenus()
 		CloudSync &c = CloudSync::get();
 		livey->setText(c.signedIn()    ? QStringLiteral("اطلع من حساب لايفي (%1)").arg(c.accountName())
 			       : c.signingIn() ? QStringLiteral("عم نستنى الموافقة بالمتصفح… (كبس لتفتحها من جديد)")
-					       : QStringLiteral("سجّل دخول بحساب لايفي (لحفظ مشاهدك)…"));
+					       : QStringLiteral("سجّل دخول بلايفي بحساب جوجل (لحفظ مشاهدك)…"));
 	};
 	showLivey();
 	connect(&CloudSync::get(), &CloudSync::accountChanged, this, showLivey);

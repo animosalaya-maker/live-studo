@@ -121,7 +121,7 @@ void CloudSync::signIn()
 	m_linkUrl = server() + "/applink?c=" + QString::fromLatin1(c);
 	m_signingIn = true;
 	emit accountChanged();
-	emit message(QStringLiteral("سجّل دخول بحساب لايفي بالمتصفح اللي انفتح، ووافق، وارجع لهون…"), false);
+	emit message(QStringLiteral("فوت على لايفي بحساب جوجل تبعك بالمتصفح اللي انفتح، وارجع لهون…"), false);
 	QDesktopServices::openUrl(QUrl(m_linkUrl));
 	pollLink(v, 300); // 10 minutes, every 2 seconds
 }
