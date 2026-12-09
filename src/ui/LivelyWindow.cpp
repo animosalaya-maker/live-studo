@@ -1,0 +1,159 @@
+#include "LivelyWindow.h"
+
+#include "LivelyCef.hpp"
+#include "Theme.h"
+#include "app/Settings.h"
+#include "obs/ObsCore.h"
+
+#include <QDesktopServices>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPointer>
+#include <QPushButton>
+#include <QToolButton>
+#include <QUrl>
+#include <QVBoxLayout>
+
+static QCef *s_cef = nullptr;
+static QCefCookieManager *s_cookies = nullptr;
+static QPointer<LivelyWindow> s_window;
+
+static const char *key(LivelyWindow::Section s)
+{
+	return s == LivelyWindow::Scenes ? "lively/scenes_url" : "lively/packages_url";
+}
+
+QString LivelyWindow::url(Section section)
+{
+	return Settings::get().text(key(section), QString());
+}
+
+void LivelyWindow::setUrl(Section section, const QString &url)
+{
+	Settings::get().setValue(key(section), url.trimmed());
+}
+
+static QCef *cef()
+{
+	if (!s_cef) {
+		s_cef = obs_browser_init_panel();
+		if (s_cef && !s_cef->init_browser())
+			s_cef = nullptr;
+		if (s_cef) {
+			s_cef->wait_for_browser_init();
+			s_cookies = s_cef->create_cookie_manager("live_studio_lively", true);
+		}
+	}
+	return s_cef;
+}
+
+void LivelyWindow::open(Section section, QWidget *parent)
+{
+	QString address = url(section);
+	if (address.isEmpty()) {
+		bool ok = false;
+		address = QInputDialog::getText(parent, QStringLiteral("لايفي"),
+						section == Scenes ? QStringLiteral("رابط صفحة المشاهد على موقع لايفي:")
+								  : QStringLiteral("رابط صفحة الباكجات على موقع لايفي:"),
+						QLineEdit::Normal, QStringLiteral("https://"), &ok)
+				  .trimmed();
+		if (!ok || address.isEmpty() || address == QStringLiteral("https://"))
+			return;
+		if (!address.contains("://"))
+			address.prepend("https://");
+		setUrl(section, address);
+	}
+	if (!cef()) {
+		// no built-in browser in this build: fall back to the system one
+		QDesktopServices::openUrl(QUrl(address));
+		return;
+	}
+	if (!s_window)
+		s_window = new LivelyWindow(parent);
+	s_window->show(section);
+}
+
+LivelyWindow::LivelyWindow(QWidget *parent) : QDialog(parent)
+{
+	setWindowTitle(QStringLiteral("لايفي"));
+	setAttribute(Qt::WA_DeleteOnClose);
+	setWindowFlag(Qt::WindowMaximizeButtonHint);
+	resize(1200, 800);
+
+	auto *v = new QVBoxLayout(this);
+	v->setContentsMargins(8, 8, 8, 8);
+	v->setSpacing(6);
+
+	auto *bar = new QHBoxLayout();
+	bar->setSpacing(6);
+	auto *scenes = new QPushButton(QStringLiteral("المشاهد"));
+	auto *packages = new QPushButton(QStringLiteral("الباكجات"));
+	auto *reload = new QPushButton(QStringLiteral("تحديث"));
+	auto *zoomIn = Theme::iconButton("plus", QStringLiteral("تكبير"));
+	auto *zoomOut = Theme::iconButton("minus", QStringLiteral("تصغير"));
+	m_title = new QLabel();
+	m_title->setObjectName("muted");
+	m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+	auto *add = new QPushButton(QStringLiteral("＋ أضف هالصفحة للبث"));
+	add->setObjectName("primary");
+	add->setToolTip(QStringLiteral("بتنحط الصفحة المفتوحة (واجهة أو تنبيهات) بالمشهد الحالي فوق كل شي"));
+	bar->addWidget(scenes);
+	bar->addWidget(packages);
+	bar->addWidget(reload);
+	bar->addWidget(zoomIn);
+	bar->addWidget(zoomOut);
+	bar->addWidget(m_title, 1);
+	bar->addWidget(add);
+	v->addLayout(bar);
+
+	m_web = cef()->create_widget(this, url(Scenes).toStdString(), s_cookies);
+	m_web->allowAllPopups(true); // sign-in pages open in pop-ups
+	v->addWidget(m_web, 1);
+
+	connect(m_web, SIGNAL(titleChanged(QString)), m_title, SLOT(setText(QString)));
+	// remember where the user is, for "add to the stream"
+	connect(m_web, SIGNAL(urlChanged(QString)), this, SLOT(onUrlChanged(QString)));
+
+	connect(scenes, &QPushButton::clicked, this, [this]() { show(Scenes); });
+	connect(packages, &QPushButton::clicked, this, [this]() {
+		if (url(Packages).isEmpty())
+			open(Packages, parentWidget());
+		else
+			show(Packages);
+	});
+	connect(reload, &QPushButton::clicked, this, [this]() { m_web->reloadPage(); });
+	connect(zoomIn, &QToolButton::clicked, this, [this]() { m_web->zoomPage(1); });
+	connect(zoomOut, &QToolButton::clicked, this, [this]() { m_web->zoomPage(-1); });
+	connect(add, &QPushButton::clicked, this, &LivelyWindow::addCurrentPageToStream);
+}
+
+void LivelyWindow::show(Section section)
+{
+	m_currentUrl = url(section);
+	m_web->setURL(m_currentUrl.toStdString());
+	QDialog::show();
+	raise();
+	activateWindow();
+}
+
+void LivelyWindow::addCurrentPageToStream()
+{
+	const QString page = m_currentUrl.isEmpty() ? url(Scenes) : m_currentUrl;
+	if (page.isEmpty())
+		return;
+	OBSDataAutoRelease settings = obs_data_create();
+	obs_data_set_string(settings, "url", page.toUtf8().constData());
+	obs_data_set_int(settings, "width", 1920);
+	obs_data_set_int(settings, "height", 1080);
+	obs_data_set_bool(settings, "reroute_audio", true); // alert sounds go through the mixer
+	obs_source_t *src = ObsCore::get().addSource("browser_source", QStringLiteral("لايفي"), settings);
+	if (!src) {
+		QMessageBox::warning(this, QStringLiteral("لايفي"), QStringLiteral("ما قدرت ضيف الصفحة. تأكد إنه في مشهد مفتوح."));
+		return;
+	}
+	QMessageBox::information(this, QStringLiteral("لايفي"),
+				 QStringLiteral("انضافت الصفحة للمشهد الحالي فوق كل شي. "
+						"إذا بدك تغيّر حجمها أو مكانها، اسحبها بالمعاينة."));
+}

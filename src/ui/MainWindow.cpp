@@ -8,6 +8,8 @@
 #include "SourcesPanel.h"
 #include "Theme.h"
 #include "TransitionsPanel.h"
+#include "LivelyWindow.h"
+#include "platforms/PlatformRegistry.h"
 #include "app/Settings.h"
 #include "obs/OutputManager.h"
 
@@ -16,7 +18,10 @@
 #include <QCloseEvent>
 #include <QDesktopServices>
 #include <QHBoxLayout>
+#include <QFrame>
 #include <QLabel>
+#include <QPushButton>
+#include <memory>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QShortcut>
@@ -58,35 +63,56 @@ MainWindow::MainWindow()
 	ph->addStretch(0);
 	m_previewArea->installEventFilter(this);
 
-	// panels, OBS order from left to right
-	m_panels = new GripSplitter(Qt::Horizontal);
-	m_panels->setLayoutDirection(Qt::LeftToRight);
+	// studio layout (design 3), positions on screen whatever the UI direction:
+	//   left: scenes over sources | middle: the preview | right: controls over platforms
+	//   bottom: audio mixer, and transitions under the right column
 	auto rtl = [](QWidget *w) {
 		w->setLayoutDirection(Qt::RightToLeft);
 		return w;
 	};
 	m_sources = new SourcesPanel();
 	m_controls = new ControlsPanel();
-	m_panels->addWidget(rtl(new ScenesPanel()));
-	m_panels->addWidget(rtl(m_sources));
+
+	m_left = new GripSplitter(Qt::Vertical);
+	m_left->addWidget(rtl(new ScenesPanel()));
+	m_left->addWidget(rtl(m_sources));
+	m_left->setChildrenCollapsible(false);
+
+	m_right = new GripSplitter(Qt::Vertical);
+	m_right->addWidget(rtl(m_controls));
+	m_right->addWidget(rtl(buildPlatformsPanel()));
+	m_right->setChildrenCollapsible(false);
+
+	m_main = new GripSplitter(Qt::Horizontal);
+	m_main->setLayoutDirection(Qt::LeftToRight);
+	m_main->addWidget(m_left);
+	m_main->addWidget(m_previewArea);
+	m_main->addWidget(m_right);
+	m_main->setStretchFactor(0, 0);
+	m_main->setStretchFactor(1, 1);
+	m_main->setStretchFactor(2, 0);
+	m_main->setChildrenCollapsible(false);
+	m_left->setMinimumWidth(190);
+	m_right->setMinimumWidth(180);
+	m_previewArea->setMinimumWidth(320);
+
+	m_panels = new GripSplitter(Qt::Horizontal);
+	m_panels->setLayoutDirection(Qt::LeftToRight);
 	m_panels->addWidget(rtl(new MixerPanel()));
 	m_panels->addWidget(rtl(new TransitionsPanel()));
-	m_panels->addWidget(rtl(m_controls));
-	m_panels->setStretchFactor(0, 3);
-	m_panels->setStretchFactor(1, 4);
-	m_panels->setStretchFactor(2, 4);
-	m_panels->setStretchFactor(3, 2);
-	m_panels->setStretchFactor(4, 2);
+	m_panels->setStretchFactor(0, 1);
+	m_panels->setStretchFactor(1, 0);
 	m_panels->setChildrenCollapsible(false);
-	for (int i = 0; i < m_panels->count(); i++)
-		m_panels->widget(i)->setMinimumWidth(QList<int>{200, 250, 200, 150, 190}[i]); // room for each toolbar
+	m_panels->widget(0)->setMinimumWidth(200);
+	m_panels->widget(1)->setMinimumWidth(150);
 
 	m_vsplit = new GripSplitter(Qt::Vertical);
-	m_vsplit->addWidget(m_previewArea);
+	m_vsplit->addWidget(m_main);
 	m_vsplit->addWidget(m_panels);
-	m_vsplit->setStretchFactor(0, 3);
-	m_vsplit->setStretchFactor(1, 2);
+	m_vsplit->setStretchFactor(0, 1);
+	m_vsplit->setStretchFactor(1, 0);
 	m_vsplit->setChildrenCollapsible(false);
+	m_panels->setMinimumHeight(150);
 	root->addWidget(m_vsplit, 1);
 	setCentralWidget(central);
 
@@ -119,9 +145,12 @@ MainWindow::MainWindow()
 	auto *th = new QHBoxLayout(top);
 	th->setContentsMargins(4, 6, 16, 2);
 	th->setSpacing(10);
+	QWidget *canvasBar = buildCanvasBar();
+	th->addWidget(m_brand, 0, Qt::AlignVCenter); // the name first, at the far right
 	th->addWidget(m_menu, 0, Qt::AlignVCenter);
-	th->addWidget(buildCanvasBar(), 1);
+	th->addWidget(canvasBar, 1);
 	setMenuWidget(top);
+	top->installEventFilter(this);
 
 	// selection: preview <-> sources list
 	for (PreviewWidget *p : {m_wide, m_tall}) {
@@ -164,8 +193,11 @@ MainWindow::MainWindow()
 
 	Settings &s = Settings::get();
 	restoreGeometry(s.value("window/geometry").toByteArray());
-	const bool restored = m_vsplit->restoreState(s.value("window/vsplit").toByteArray());
-	m_panels->restoreState(s.value("window/panels").toByteArray());
+	const bool restored = m_vsplit->restoreState(s.value("window/s3_vsplit").toByteArray());
+	m_main->restoreState(s.value("window/s3_main").toByteArray());
+	m_left->restoreState(s.value("window/s3_left").toByteArray());
+	m_right->restoreState(s.value("window/s3_right").toByteArray());
+	m_panels->restoreState(s.value("window/s3_bottom").toByteArray());
 	if (!restored)
 		QTimer::singleShot(0, this, &MainWindow::resetLayout);
 	updateStatus();
@@ -223,11 +255,18 @@ QWidget *MainWindow::buildCanvasBar()
 		m_modeButtons[i] = b;
 	}
 	h->addWidget(seg, 0, Qt::AlignVCenter);
-	h->addStretch();
+	h->addStretch(1);
+	// «لايفي» in the middle of the window: a spacer on its far side is sized so it
+	// is centred when there is room, and the layout keeps it clear of everything
+	m_lively = buildLivelyBar(bar);
+	h->addWidget(m_lively, 0, Qt::AlignVCenter);
+	m_livelySpacer = new QWidget();
+	m_livelySpacer->setFixedWidth(0);
+	h->addWidget(m_livelySpacer);
 
 	m_liveBadge = new QLabel();
 	h->addWidget(m_liveBadge, 0, Qt::AlignVCenter);
-	h->addWidget(brand, 0, Qt::AlignVCenter);
+	m_brand = brand;
 	return bar;
 }
 
@@ -270,21 +309,120 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
 	if (watched == m_previewArea && event->type() == QEvent::Resize)
 		fitTallPreview();
+	if (m_lively && watched == menuWidget() && event->type() == QEvent::Resize)
+		placeLivelyBar();
 	return QMainWindow::eventFilter(watched, event);
 }
 
-// Default sizes: the preview gets the larger share like other studio apps, and the
-// panels split the width by their stretch factors (scenes 3, sources 4, mixer 4, 2, 2).
+// Default sizes: the preview takes what the side columns and the mixer leave.
 void MainWindow::resetLayout()
 {
 	const int h = m_vsplit->height();
-	m_vsplit->setSizes({h * 63 / 100, h - h * 63 / 100});
-	const int w = m_panels->width();
-	const int parts[] = {3, 4, 4, 2, 2};
-	QList<int> sizes;
-	for (int p : parts)
-		sizes << w * p / 15;
-	m_panels->setSizes(sizes);
+	const int bottom = std::max(170, h * 27 / 100);
+	m_vsplit->setSizes({h - bottom, bottom});
+	const int w = m_main->width();
+	const int side = 250, right = 220;
+	m_main->setSizes({side, w - side - right, right});
+	m_panels->setSizes({m_panels->width() - right, right});
+	const int lh = m_left->height();
+	m_left->setSizes({lh / 2, lh - lh / 2});
+	const int rh = m_right->height();
+	m_right->setSizes({rh * 62 / 100, rh - rh * 62 / 100});
+}
+
+// «المنصات»: every destination and whether the next stream goes there.
+QWidget *MainWindow::buildPlatformsPanel()
+{
+	auto *panel = new QFrame();
+	panel->setObjectName("panel");
+	auto *v = new QVBoxLayout(panel);
+	v->setContentsMargins(10, 8, 10, 8);
+	v->setSpacing(5);
+	auto *title = new QLabel(QStringLiteral("المنصات"));
+	title->setObjectName("panelTitle");
+	v->addWidget(title);
+	auto *rows = new QVBoxLayout();
+	rows->setSpacing(4);
+	v->addLayout(rows);
+	v->addStretch();
+	auto *link = new QPushButton(QStringLiteral("ربط حساب…"));
+	v->addWidget(link);
+	connect(link, &QPushButton::clicked, this, [this]() { openSettings(SettingsDialog::Accounts); });
+
+	struct Row {
+		Platform *p;
+		QLabel *state;
+	};
+	auto list = std::make_shared<QList<Row>>();
+	for (Platform *p : PlatformRegistry::get().all()) {
+		auto *h = new QHBoxLayout();
+		auto *name = new QLabel(p->name());
+		auto *state = new QLabel();
+		state->setObjectName("platformState");
+		h->addWidget(name, 1);
+		h->addWidget(state);
+		rows->addLayout(h);
+		list->append({p, state});
+	}
+	auto refresh = [list]() {
+		for (const Row &r : *list) {
+			const bool linked = r.p->isLinked();
+			const bool on = linked && r.p->enabled();
+			r.state->setText(on ? QStringLiteral("جاهز") : linked ? QStringLiteral("موقّف") : QStringLiteral("غير مربوط"));
+			const QColor c = on ? Theme::current().accentText : Theme::current().muted;
+			r.state->setStyleSheet(QStringLiteral("color:%1;font-size:11px;").arg(c.name()));
+		}
+	};
+	refresh();
+	for (const Row &r : *list)
+		connect(r.p, &Platform::linkChanged, panel, refresh);
+	connect(&OutputManager::get(), &OutputManager::destinationsChanged, panel, refresh);
+	connect(Theme::notifier(), &Theme::Notifier::changed, panel, refresh);
+	return panel;
+}
+
+// «لايفي»: the Lively site (scenes / packages, alerts), opened inside the app.
+QWidget *MainWindow::buildLivelyBar(QWidget *parent)
+{
+	auto *bar = new QWidget(parent);
+	bar->setObjectName("segBar");
+	bar->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+	bar->setAttribute(Qt::WA_StyledBackground);
+	auto *h = new QHBoxLayout(bar);
+	h->setContentsMargins(4, 4, 4, 4);
+	h->setSpacing(4);
+	auto *tag = new QLabel(QStringLiteral("لايفي"));
+	tag->setObjectName("livelyTag");
+	h->addWidget(tag);
+	const QPair<QString, LivelyWindow::Section> items[] = {
+		{QStringLiteral("المشاهد"), LivelyWindow::Scenes},
+		{QStringLiteral("الباكجات"), LivelyWindow::Packages},
+	};
+	for (const auto &it : items) {
+		auto *b = new QToolButton();
+		b->setObjectName("seg");
+		b->setText(it.first);
+		b->setToolTip(QStringLiteral("افتح موقع لايفي جوّا التطبيق"));
+		const LivelyWindow::Section sec = it.second;
+		connect(b, &QToolButton::clicked, this, [this, sec]() { LivelyWindow::open(sec, this); });
+		h->addWidget(b);
+	}
+	return bar;
+}
+
+void MainWindow::placeLivelyBar()
+{
+	QWidget *top = menuWidget();
+	// physical left edge of the bar if it were centred, minus what is already left of it
+	const int want = (top->width() - m_lively->width()) / 2;
+	const int badge = m_liveBadge->isVisibleTo(top) ? m_liveBadge->sizeHint().width() + 10 : 0;
+	const int fixed = 4 /* row margin */ + badge;
+	// never push into the 16:9 / 9:16 switch (anchored on the right), so the row never grows
+	const QWidget *seg = m_modeButtons[0]->parentWidget();
+	const int room = seg->mapTo(top, QPoint(0, 0)).x() - 14 - m_lively->width() - fixed;
+	const int sp = std::max(0, std::min(want - fixed, room));
+	if (m_livelySpacer->width() != sp)
+		m_livelySpacer->setFixedWidth(sp);
 }
 
 void MainWindow::buildMenus()
@@ -482,8 +620,11 @@ void MainWindow::closeEvent(QCloseEvent *e)
 	}
 	Settings &s = Settings::get();
 	s.setValue("window/geometry", saveGeometry());
-	s.setValue("window/vsplit", m_vsplit->saveState());
-	s.setValue("window/panels", m_panels->saveState());
+	s.setValue("window/s3_vsplit", m_vsplit->saveState());
+	s.setValue("window/s3_main", m_main->saveState());
+	s.setValue("window/s3_left", m_left->saveState());
+	s.setValue("window/s3_right", m_right->saveState());
+	s.setValue("window/s3_bottom", m_panels->saveState());
 	s.sync();
 	out.shutdown();
 	ObsCore::get().saveCollection();

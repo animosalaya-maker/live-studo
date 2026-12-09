@@ -111,6 +111,7 @@ QWidget#previewCard { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {c
   border: 1px solid {cardEdge}; border-bottom: 2px solid {cardShade}; border-radius: {rCard}px; }
 QLabel#hint, QLabel#emptyHint { color: {muted}; }
 QLabel#emptyHint { padding: 14px; }
+QLabel#livelyTag { color: {accentText}; font-weight: bold; padding: 0 8px; }
 QLabel#brand { font-size: 20px; font-weight: bold; color: {text}; }
 QLabel#pageTitle { font-size: 21px; font-weight: bold; color: {text}; }
 QFrame#pageLine { background: {line}; border: 0; }
@@ -220,15 +221,21 @@ QWidget#settingsPage { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {
 QFrame#accountRow { background: {raised}; border: 1px solid {line}; border-radius: {rCtrl}px; }
 
 MixerStrip { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {raisedTop}, stop:1 {raised}); border: 1px solid {line}; border-radius: {rCtrl}px; }
-MixerStrip QToolButton#icon { border-radius: 11px; }
-QLabel#stripName { font-weight: bold; font-size: 12px; color: {text}; }
-QLabel#stripDb { color: {muted}; font-size: 11px; }
+MixerStrip QToolButton#icon { border-radius: 10px; }
+QLabel#stripName { font-weight: bold; font-size: 11px; color: {text}; }
+QLabel#stripDb { color: {muted}; font-size: 10px; }
 )";
 
 QList<Theme::Palette> Theme::themes()
 {
 	// clang-format off
 	return {
+		{"studio", QStringLiteral("استوديو (رمادي وفيروزي)"),
+		 QColor("#121315"), QColor("#18191c"), QColor("#26282d"), QColor("#222428"), QColor("#0d0e10"), QColor("#2e3036"),
+		 QColor("#2e3036"), QColor("#474a52"), QColor("#26292e"), QColor("#2c2f35"),
+		 QColor("#e6e8ec"), QColor("#c4c8d0"), QColor("#8a8f99"), QColor("#50545c"),
+		 QColor("#2dd4bf"), QColor("#5eead4"), QColor("#14b8a6"), QColor("#2dd4bf"), QColor("#0b1312"), QColor("#1f3532"), QColor("#e6fffb"), QColor("#e6e8ec"),
+		 8, 6, 5, 6, 7, 6},
 		{"gold", QStringLiteral("ذهبي ملكي"),
 		 QColor("#0a0907"), QColor("#14120d"), QColor("#242017"), QColor("#1a1711"), QColor("#0f0d09"), QColor("#211d15"),
 		 QColor("#2e281c"), QColor("#463c28"), QColor("#221e15"), QColor("#2d271b"),
@@ -265,7 +272,7 @@ QList<Theme::Palette> Theme::themes()
 
 QString Theme::defaultTheme()
 {
-	return "gold";
+	return "studio";
 }
 
 static Theme::Palette s_current = Theme::themes().first();
@@ -408,6 +415,12 @@ void Theme::apply(QApplication &app)
 	for (const QString &file : QDir(":/fonts").entryList({"*.ttf"}))
 		QFontDatabase::addApplicationFont(":/fonts/" + file);
 
+	// the studio design (graphite and teal) replaced the gold one as the look:
+	// move everyone onto it once; picking another theme later still sticks
+	if (Settings::get().text("app/design", QString()) != "studio") {
+		Settings::get().setValue("app/design", "studio");
+		Settings::get().setValue("app/theme", defaultTheme());
+	}
 	const QString id = Settings::get().text("app/theme", defaultTheme());
 	for (const Palette &t : themes())
 		if (t.id == id)

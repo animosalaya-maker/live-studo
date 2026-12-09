@@ -1,0 +1,34 @@
+#pragma once
+
+#include <QDialog>
+#include <QString>
+
+class QCefWidget;
+class QLabel;
+
+// The Lively site (scenes / packages, alerts) opened inside live.studio, so the
+// user never leaves the app. Logins are kept between runs. "Add to the stream"
+// puts the page that is open (an overlay or alert link) into the current scene
+// as a browser source.
+class LivelyWindow : public QDialog {
+	Q_OBJECT
+public:
+	enum Section { Scenes, Packages };
+	// Opens (or brings to front) the window on that section of the site.
+	static void open(Section section, QWidget *parent);
+
+	static QString url(Section section);
+	static void setUrl(Section section, const QString &url);
+
+private slots:
+	void onUrlChanged(const QString &url) { m_currentUrl = url; }
+
+private:
+	explicit LivelyWindow(QWidget *parent);
+	void show(Section section);
+	void addCurrentPageToStream();
+
+	QCefWidget *m_web = nullptr;
+	QLabel *m_title;
+	QString m_currentUrl;
+};

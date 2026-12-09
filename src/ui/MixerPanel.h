@@ -6,19 +6,19 @@
 #include <QWidget>
 #include <atomic>
 
-class QVBoxLayout;
+class QHBoxLayout;
 class QLabel;
 class QSlider;
 class QToolButton;
 
-// Horizontal level meter (two thin bars, left→right) fed by an obs_volmeter (peak, dBFS).
+// Vertical level meter fed by an obs_volmeter (peak, dBFS).
 class LevelMeter : public QWidget {
 	Q_OBJECT
 public:
 	explicit LevelMeter(QWidget *parent = nullptr);
 	void setLevels(float left, float right); // dB, any thread
 	void setMuted(bool m) { m_muted = m; }
-	QSize sizeHint() const override { return {160, 9}; }
+	QSize sizeHint() const override { return {18, 160}; }
 
 protected:
 	void paintEvent(QPaintEvent *) override;
@@ -34,7 +34,7 @@ private:
 	void decay();
 };
 
-// One compact mixer row (like OBS): name + dB, meter, fader + mute / FX / menu.
+// One vertical channel strip: name, meter + fader, dB, mute, FX, menu.
 class MixerStrip : public QFrame {
 	Q_OBJECT
 public:
@@ -63,7 +63,7 @@ private:
 	QToolButton *m_mute;
 };
 
-// Bottom panel: all audio sources stacked as compact rows, with "＋"
+// Bottom panel: all audio sources side by side as vertical strips, with "＋"
 // to add audio (mic, desktop audio, an app's audio).
 class MixerPanel : public QFrame {
 	Q_OBJECT
@@ -73,7 +73,7 @@ public:
 private:
 	void reload();
 
-	QVBoxLayout *m_strips;
+	QHBoxLayout *m_strips;
 	QList<MixerStrip *> m_list;
 	QLabel *m_empty;
 	class QTimer *m_timer;

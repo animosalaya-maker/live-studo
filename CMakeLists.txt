@@ -74,6 +74,8 @@ set(LS_SOURCES
   src/ui/SettingsDialog.cpp
   src/ui/SettingsDialog.h
   src/ui/GripSplitter.h
+  src/ui/LivelyWindow.cpp
+  src/ui/LivelyWindow.h
   src/ui/Theme.cpp
   src/ui/Theme.h
   src/ui/UiSounds.cpp
