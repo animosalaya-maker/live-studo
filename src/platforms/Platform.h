@@ -78,6 +78,8 @@ public:
 	virtual void prepareStream(const StreamInfo &info) = 0;
 	// Called after the stream stopped (end the broadcast if the API needs it).
 	virtual void finishStream() {}
+	// How long prepareStream() may take before the stream gives up on this platform.
+	virtual int prepareTimeoutMs() const { return 45000; }
 
 	virtual Canvas defaultCanvas() const { return Canvas::Wide; }
 	// Highest video bitrate (kbps) the platform takes reliably; 0 = no limit.

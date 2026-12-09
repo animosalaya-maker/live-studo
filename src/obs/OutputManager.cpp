@@ -378,7 +378,10 @@ void OutputManager::startStreaming()
 			connect(p, &Platform::prepareFailed, this, [this, id](const QString &m) { onPrepareFailed(id, m); }));
 	}
 	emit destinationsChanged();
-	m_prepareTimeout.start();
+	int wait = 45000;
+	for (Platform *p : targets)
+		wait = std::max(wait, p->prepareTimeoutMs());
+	m_prepareTimeout.start(wait);
 	// Ask after every connection is in place (a key platform answers at once).
 	for (Platform *p : targets)
 		p->prepareStream(info);

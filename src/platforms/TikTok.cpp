@@ -1,9 +1,17 @@
 #include "TikTok.h"
 
+#include "auth/TokenStore.h"
 #include "ui/LivelyCef.hpp"
 #include "ui/LivelyWindow.h"
 
 #include <QCloseEvent>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QDateTime>
 #include <algorithm>
 #include <QGuiApplication>
@@ -78,6 +86,61 @@ protected:
 };
 } // namespace
 
+// Runs in TikTok's LIVE Producer page: finds the server URL (rtmp://…) and the
+// stream key (the value next to a "Stream key" label) and hands them over
+// through the title: "LSK|<server>|<key>".
+static const char *kProducerScript = R"JS(
+(function () {
+	if (window.__lsKey) return;
+	window.__lsKey = true;
+	function leaf(e) { return !e.children.length; }
+	function clean(v) { return (v || '').replace(/[‎‏]/g, '').trim(); }
+	function keyLike(v) { return v.length >= 10 && !/\s/.test(v) && !/^rtmps?:/i.test(v) && !/^[•*●·]+$/.test(v) && !/^https?:/i.test(v); }
+	setInterval(function () {
+		var srv = '', key = '';
+		document.querySelectorAll('input, textarea').forEach(function (e) {
+			var v = clean(e.value);
+			if (!srv && /^rtmps?:\/\/\S+$/i.test(v)) srv = v;
+		});
+		if (!srv)
+			[].some.call(document.querySelectorAll('div, span, p, code'), function (e) {
+				var v = clean(e.textContent);
+				if (leaf(e) && /^rtmps?:\/\/\S+$/i.test(v)) { srv = v; return true; }
+			});
+		var labels = [].filter.call(document.querySelectorAll('label, div, span, p, h1, h2, h3, h4'), function (e) {
+			return leaf(e) && /stream\s*key|مفتاح\s*البث/i.test(e.textContent || '');
+		});
+		labels.some(function (l) {
+			var c = l;
+			for (var i = 0; i < 4 && !key; i++) {
+				c = c.parentElement;
+				if (!c) break;
+				[].some.call(c.querySelectorAll('input, textarea'), function (e) {
+					var v = clean(e.value);
+					if (keyLike(v)) { key = v; return true; }
+				});
+				if (!key)
+					[].some.call(c.querySelectorAll('div, span, p, code'), function (e) {
+						var v = clean(e.textContent);
+						if (leaf(e) && keyLike(v)) { key = v; return true; }
+					});
+			}
+			return !!key;
+		});
+		if (srv && key) document.title = 'LSK|' + srv + '|' + key;
+	}, 1000);
+})();
+)JS";
+
+static const char *kProducerUrl = "https://livecenter.tiktok.com/producer";
+
+static QCefCookieManager *tiktokCookies(QCef *cef)
+{
+	// the TikTok login is kept between runs (producer page and live page share it)
+	static QCefCookieManager *cookies = cef->create_cookie_manager("live_studio_tiktok", true);
+	return cookies;
+}
+
 // no new sign from the page for this long: open it again
 static const qint64 kQuietMs = 45000;
 // the page never showed a chat in this time: say so (and keep trying)
@@ -96,6 +159,8 @@ TikTok::TikTok(QObject *parent)
 void TikTok::unlink()
 {
 	stopChat();
+	closeProducer();
+	setSetting("producer", {});
 	KeyPlatform::unlink();
 }
 
@@ -126,7 +191,10 @@ QString TikTok::chatLimit() const
 
 void TikTok::prepareStream(const StreamInfo &info)
 {
-	KeyPlatform::prepareStream(info);
+	if (producerMode() && LivelyWindow::browser())
+		openProducer(true, nullptr); // prepared() once the page shows the new key
+	else
+		KeyPlatform::prepareStream(info);
 	m_wanted = chatCaps() & ChatRead;
 	if (m_wanted)
 		QTimer::singleShot(15000, this, [this]() { // TikTok needs a moment to put the live page up
@@ -139,6 +207,7 @@ void TikTok::finishStream()
 {
 	m_wanted = false;
 	stopChat();
+	closeProducer();
 }
 
 void TikTok::startChat()
@@ -147,7 +216,7 @@ void TikTok::startChat()
 	if (!cef || username().isEmpty())
 		return;
 	stopChat();
-	static QCefCookieManager *cookies = cef->create_cookie_manager("live_studio_tiktok", true); // a TikTok login, if one is ever needed, is kept
+	QCefCookieManager *cookies = tiktokCookies(cef);
 
 	// a small window off the screen: the browser needs a real window to run in
 	auto *host = new PageHost();
@@ -232,6 +301,174 @@ void TikTok::problem()
 	emit chatNotice(QStringLiteral("تيك توك: في مشكلة حالياً، التعليقات ما عم توصل. البث نفسه شغّال عادي. "
 				       "(إذا طلب تيك توك تأكيد، افتح «أدوات ← صفحة تعليقات تيك توك»)"),
 			true);
+}
+
+bool TikTok::isLinked() const
+{
+	return producerMode() || KeyPlatform::isLinked();
+}
+
+QString TikTok::accountName() const
+{
+	if (producerMode())
+		return username().isEmpty() ? QStringLiteral("مربوط بصفحة تيك توك، المفتاح بينسحب لحاله مع كل بث")
+					    : QStringLiteral("@%1 · المفتاح بينسحب لحاله مع كل بث").arg(username());
+	return KeyPlatform::accountName();
+}
+
+int TikTok::prepareTimeoutMs() const
+{
+	return producerMode() ? 180000 : KeyPlatform::prepareTimeoutMs();
+}
+
+void TikTok::link(QWidget *parent)
+{
+	if (!LivelyWindow::browser()) { // no built-in browser in this build
+		KeyPlatform::link(parent);
+		return;
+	}
+	QMessageBox box(parent);
+	box.setWindowTitle(QStringLiteral("ربط تيك توك"));
+	box.setText(QStringLiteral("كيف بدك تربط تيك توك؟"));
+	box.setInformativeText(QStringLiteral("الأسهل: بتفوت على تيك توك مرة وحدة جوّا البرنامج، وكل ما تبلّش بث البرنامج بياخد المفتاح الجديد لحاله.\n"
+					      "(بدها حساب عنده مفتاح بث بصفحة LIVE Producer تبع تيك توك)"));
+	QPushButton *page = box.addButton(QStringLiteral("فوت على تيك توك (مرة وحدة)"), QMessageBox::AcceptRole);
+	QPushButton *manual = box.addButton(QStringLiteral("حط المفتاح بإيدي"), QMessageBox::ActionRole);
+	box.addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
+	box.exec();
+	if (box.clickedButton() == manual) {
+		setSetting("producer", {});
+		KeyPlatform::link(parent);
+	} else if (box.clickedButton() == page) {
+		openProducer(false, parent);
+	}
+}
+
+void TikTok::askUsername(QWidget *parent)
+{
+	QDialog dlg(parent);
+	dlg.setWindowTitle(QStringLiteral("تيك توك"));
+	auto *v = new QVBoxLayout(&dlg);
+	auto *l = new QLabel(QStringLiteral("اكتب اسم حسابك على تيك توك، مشان تطلع تعليقات بثك بالبرنامج:"));
+	l->setWordWrap(true);
+	v->addWidget(l);
+	auto *edit = new QLineEdit(setting("username"));
+	edit->setLayoutDirection(Qt::LeftToRight);
+	edit->setPlaceholderText("@name");
+	v->addWidget(edit);
+	auto *b = new QDialogButtonBox(QDialogButtonBox::Ok);
+	b->button(QDialogButtonBox::Ok)->setText(QStringLiteral("تمام"));
+	QObject::connect(b, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+	v->addWidget(b);
+	if (dlg.exec() == QDialog::Accepted && !edit->text().trimmed().isEmpty())
+		setUsername(edit->text());
+}
+
+void TikTok::openProducer(bool forStream, QWidget *parent)
+{
+	QCef *cef = LivelyWindow::browser();
+	if (!cef)
+		return;
+	closeProducer();
+	m_prodForStream = forStream;
+	m_prodGotKey = false;
+
+	auto *host = new QWidget(parent, Qt::Window);
+	m_prodHost = host;
+	host->setAttribute(Qt::WA_DeleteOnClose);
+	host->setWindowTitle(QStringLiteral("تيك توك — LIVE Producer"));
+	host->resize(1100, 780);
+	auto *v = new QVBoxLayout(host);
+	v->setContentsMargins(8, 8, 8, 8);
+	m_prodHint = new QLabel();
+	m_prodHint->setWordWrap(true);
+	m_prodHint->setObjectName("hint");
+	v->addWidget(m_prodHint);
+	m_prodWeb = cef->create_widget(host, kProducerUrl, tiktokCookies(cef));
+	m_prodWeb->setStartupScript(kProducerScript);
+	QObject::connect(m_prodWeb, SIGNAL(titleChanged(QString)), this, SLOT(onProducerTitle(QString)));
+	v->addWidget(m_prodWeb, 1);
+	m_prodHint->setText(forStream
+				    ? QStringLiteral("⏳ عم ناخد مفتاح البث الجديد من تيك توك… إذا طلب منك تيك توك عنوان أو كبسة (متل Save)، كمّلها هون، "
+						     "وإذا المفتاح مخفي بنجوم كبس على العين جنبه.")
+				    : QStringLiteral("فوت بحسابك على تيك توك. لما يطلعلك «Server URL» و«Stream Key» البرنامج بياخدهن لحاله. "
+						     "إذا طلب منك عنوان أو كبسة (متل Save) كمّلها، وإذا المفتاح مخفي بنجوم كبس على العين جنبه."));
+
+	// the window is closed by the user: a link not finished / a stream without a key
+	QObject::connect(host, &QObject::destroyed, this, [this]() {
+		m_prodWeb = nullptr;
+		m_prodHint = nullptr;
+		if (m_prodTimeout)
+			m_prodTimeout->stop();
+		if (m_prodForStream && !m_prodGotKey) {
+			m_prodForStream = false;
+			emit prepareFailed(QStringLiteral("تيك توك: انسكّرت صفحة تيك توك قبل ما ناخد المفتاح."));
+		}
+	});
+	if (!m_prodTimeout) {
+		m_prodTimeout = new QTimer(this);
+		m_prodTimeout->setSingleShot(true);
+		connect(m_prodTimeout, &QTimer::timeout, this, [this]() {
+			if (m_prodForStream && !m_prodGotKey) {
+				m_prodForStream = false;
+				emit prepareFailed(QStringLiteral("تيك توك: ما لقينا مفتاح البث بصفحة تيك توك. "
+								  "تأكد إنك فايت وإنه حسابك عنده مفتاح، أو حط المفتاح بإيدك من الحسابات."));
+			}
+		});
+	}
+	if (forStream)
+		m_prodTimeout->start(prepareTimeoutMs() - 5000);
+	host->show();
+	host->raise();
+	host->activateWindow();
+}
+
+void TikTok::closeProducer()
+{
+	if (m_prodTimeout)
+		m_prodTimeout->stop();
+	m_prodForStream = false;
+	if (m_prodWeb) {
+		m_prodWeb->closeBrowser();
+		m_prodWeb = nullptr;
+	}
+	if (m_prodHost)
+		m_prodHost->close();
+	m_prodHint = nullptr;
+}
+
+void TikTok::onProducerTitle(const QString &title)
+{
+	if (!title.startsWith(QStringLiteral("LSK|")) || m_prodGotKey)
+		return;
+	const QString srv = title.section('|', 1, 1).trimmed();
+	const QString key = title.section('|', 2, -1).trimmed();
+	const QUrl u(srv);
+	if (!(u.scheme() == QStringLiteral("rtmp") || u.scheme() == QStringLiteral("rtmps")) || u.host().isEmpty() || key.isEmpty())
+		return;
+	m_prodGotKey = true;
+	// kept like a typed key: the same key works for the next stream too if TikTok keeps it
+	setSetting("server", srv);
+	TokenStore::write("key/" + id(), key);
+	if (m_prodForStream) {
+		m_prodForStream = false;
+		if (m_prodTimeout)
+			m_prodTimeout->stop();
+		if (m_prodHint)
+			m_prodHint->setText(QStringLiteral("✓ أخدنا المفتاح وبلّش البث. إذا تيك توك طلب منك تكبس «Go LIVE» بهالصفحة، اكبسها هون. "
+							    "فيك تصغّر هالشباك، بس لا تسكّره قبل ما تخلص."));
+		emit prepared({srv, key});
+		return;
+	}
+	// linking: done
+	setSetting("producer", QStringLiteral("1"));
+	QWidget *parent = m_prodHost ? m_prodHost->parentWidget() : nullptr;
+	closeProducer();
+	if (username().isEmpty())
+		askUsername(parent);
+	emit linkChanged();
+	QMessageBox::information(parent, QStringLiteral("تيك توك"),
+				 QStringLiteral("✓ انربط تيك توك. من هلّق كل ما تبلّش بث، البرنامج بيفتح صفحة تيك توك وبياخد المفتاح الجديد لحاله."));
 }
 
 void TikTok::onTitle(const QString &title)

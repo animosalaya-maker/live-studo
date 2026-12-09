@@ -21,7 +21,15 @@ class TikTok : public KeyPlatform {
 public:
 	explicit TikTok(QObject *parent = nullptr);
 
+	// Linking opens TikTok's LIVE Producer page in the app: the user logs in
+	// once, the app reads the server and stream key off the page. Before every
+	// stream the page is opened again and the new key read (TikTok changes it).
+	// Typing the server and key by hand still works.
+	void link(QWidget *parent) override;
+	bool isLinked() const override;
+	QString accountName() const override;
 	void unlink() override;
+	int prepareTimeoutMs() const override;
 	void prepareStream(const StreamInfo &info) override;
 	void finishStream() override;
 
@@ -36,12 +44,24 @@ public:
 
 private slots:
 	void onTitle(const QString &title);
+	void onProducerTitle(const QString &title);
 
 private:
 	void startChat();
 	void stopChat();
 	void reload();
 	void problem();
+	bool producerMode() const { return setting("producer") == QStringLiteral("1"); }
+	void openProducer(bool forStream, QWidget *parent);
+	void closeProducer();
+	void askUsername(QWidget *parent);
+
+	QPointer<QWidget> m_prodHost;
+	QCefWidget *m_prodWeb = nullptr;
+	class QLabel *m_prodHint = nullptr;
+	bool m_prodForStream = false; // waiting for a key to start a stream with
+	bool m_prodGotKey = false;
+	QTimer *m_prodTimeout = nullptr;
 
 	QWidget *m_host = nullptr;
 	QCefWidget *m_web = nullptr;
