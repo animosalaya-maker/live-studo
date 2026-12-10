@@ -25,6 +25,7 @@ public:
 	QString accountName() const override;
 	void link(QWidget *parent) override;
 	void unlink() override;
+	void checkLink() override;
 	void prepareStream(const StreamInfo &info) override;
 	void finishStream() override;
 

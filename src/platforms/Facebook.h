@@ -32,6 +32,7 @@ public:
 	QString accountName() const override;
 	void link(QWidget *parent) override;
 	void unlink() override;
+	void checkLink() override;
 	void prepareStream(const StreamInfo &info) override;
 	void finishStream() override;
 
@@ -53,6 +54,8 @@ private:
 	void stopChat();
 	void pollChat();
 	DevicePoller *m_poller = nullptr;
+	QString m_userCode; // the code shown for the sign-in that's waiting
+	QString m_verifyUrl;
 	QString m_liveId;
 	QString m_liveToken;
 	QString m_livePage; // the Page the stream went to ("" = the personal profile)

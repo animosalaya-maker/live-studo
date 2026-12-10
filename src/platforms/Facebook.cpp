@@ -3,6 +3,8 @@
 #include "app/BuildConfig.h"
 #include "auth/TokenStore.h"
 
+#include <util/base.h>
+
 #include <QDesktopServices>
 #include <QJsonArray>
 #include <QTimer>
@@ -82,6 +84,13 @@ void Facebook::link(QWidget *)
 		emit linkFailed(QStringLiteral("مفاتيح تطبيق فيسبوك (Meta) مش مضافة لهالنسخة من البرنامج."));
 		return;
 	}
+	// a sign-in is already waiting: show the same code again. A fresh code would leave the one the user
+	// already typed on Facebook's page unwatched, and the app would never notice the approval.
+	if (m_poller && m_poller->active() && !m_userCode.isEmpty()) {
+		emit linkCode(m_userCode, m_verifyUrl);
+		m_poller->pollNow();
+		return;
+	}
 	QUrlQuery form;
 	form.addQueryItem("access_token", appToken());
 	form.addQueryItem("scope", kScopes);
@@ -93,6 +102,8 @@ void Facebook::link(QWidget *)
 			      }
 			      const QString code = d["code"].toString();
 			      const QString userCode = d["user_code"].toString();
+			      m_userCode = userCode;
+			      m_verifyUrl = d["verification_uri"].toString();
 			      emit linkProgress(QStringLiteral("انفتح المتصفح. اكتب هالرمز بصفحة فيسبوك: %1").arg(userCode));
 			      emit linkCode(userCode, d["verification_uri"].toString());
 			      QDesktopServices::openUrl(QUrl(d["verification_uri"].toString() + "?user_code=" + userCode));
@@ -106,21 +117,37 @@ void Facebook::link(QWidget *)
 				      f.addQueryItem("access_token", appToken());
 				      f.addQueryItem("code", code);
 				      Net::postForm(QUrl(QString(kGraph) + "device/login_status"), f, {},
-						    [this, done](bool ok2, int, const QJsonObject &b, const QString &err2) {
+						    [this, done](bool ok2, int status, const QJsonObject &b, const QString &err2) {
 							    if (!ok2) {
-								    // 1349174 = still waiting for the user
+								    // 1349174 = still waiting for the user, 1349172 = asking too often
 								    const int sub = b["error"].toObject()["error_subcode"].toInt();
+								    blog(LOG_INFO, "[facebook] login_status %d sub %d", status, sub);
 								    if (sub == 1349174 || sub == 1349172) {
+									    emit linkProgress(QStringLiteral("لسا فيسبوك ما أكّد الرمز %1. بصفحة فيسبوك كبّس «متابعة» لآخر شي.").arg(m_userCode));
+									    done(false);
+									    return;
+								    }
+								    // no answer at all (network hiccup, timeout): try again on the next tick
+								    if (status == 0 || !b.contains("error")) {
 									    done(false);
 									    return;
 								    }
 								    done(true);
-								    emit linkFailed(err2);
+								    m_userCode.clear();
+								    emit linkFailed(sub == 1349152 ? QStringLiteral("انتهت صلاحية الرمز. كبّس «تسجيل الدخول بـ Facebook» مرة تانية.") : err2);
+								    return;
+							    }
+							    const TokenSet t = TokenSet::fromReply(b);
+							    blog(LOG_INFO, "[facebook] login_status ok, token %s", t.valid() ? "yes" : "no");
+							    if (!t.valid()) {
+								    done(false);
 								    return;
 							    }
 							    done(true);
-							    const TokenSet t = TokenSet::fromReply(b);
+							    m_userCode.clear();
 							    saveTokens(t);
+							    // linked from this moment: the name and the Pages fill in when they arrive
+							    emit linkChanged();
 							    Net::getJson(QUrl(QString(kGraph) + "me?fields=id,name&access_token=" + t.access), {},
 									 [this, t](bool ok3, int, const QJsonObject &u, const QString &) {
 										 if (ok3)
@@ -129,10 +156,18 @@ void Facebook::link(QWidget *)
 									 });
 						    });
 			      }, this);
-			      connect(m_poller, &DevicePoller::expired, this,
-				      [this]() { emit linkFailed(QStringLiteral("انتهى وقت تسجيل الدخول بفيسبوك.")); });
+			      connect(m_poller, &DevicePoller::expired, this, [this]() {
+				      m_userCode.clear();
+				      emit linkFailed(QStringLiteral("انتهى وقت تسجيل الدخول بفيسبوك."));
+			      });
 			      m_poller->start();
 		      });
+}
+
+void Facebook::checkLink()
+{
+	if (m_poller)
+		m_poller->pollNow();
 }
 
 void Facebook::unlink()

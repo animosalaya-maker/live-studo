@@ -387,12 +387,18 @@ QWidget *SettingsDialog::accountRow(Platform *p)
 		t2->setObjectName("hint");
 		t2->setWordWrap(true);
 		v->addWidget(t2);
+		auto *state = new QLabel();
+		state->setWordWrap(true);
+		state->setVisible(false);
+		v->addWidget(state);
 		auto *row2 = new QHBoxLayout();
+		auto *check = new QPushButton(QStringLiteral("وافقت ✓ تحقّق هلأ"));
 		auto *copy = new QPushButton(QStringLiteral("نسخ الرمز"));
 		auto *open = new QPushButton(QStringLiteral("افتح صفحة %1").arg(p->name()));
 		open->setObjectName("primary");
 		auto *close = new QPushButton(QStringLiteral("سكّر"));
 		row2->addWidget(open);
+		row2->addWidget(check);
 		row2->addWidget(copy);
 		row2->addStretch(1);
 		row2->addWidget(close);
@@ -402,9 +408,23 @@ QWidget *SettingsDialog::accountRow(Platform *p)
 			copy->setText(QStringLiteral("انّسخ ✓"));
 		});
 		connect(open, &QPushButton::clicked, dlg, [url]() { QDesktopServices::openUrl(QUrl(url)); });
+		connect(check, &QPushButton::clicked, dlg, [p, state, dlg]() {
+			state->setText(QStringLiteral("عم نسأل %1…").arg(p->name()));
+			state->setVisible(true);
+			dlg->adjustSize();
+			p->checkLink();
+		});
+		connect(p, &Platform::linkProgress, dlg, [state, dlg](const QString &m) {
+			state->setText(m);
+			if (!state->isVisible()) {
+				state->setVisible(true);
+				dlg->adjustSize();
+			}
+		});
 		connect(close, &QPushButton::clicked, dlg, &QDialog::close);
 		connect(p, &Platform::linkChanged, dlg, &QDialog::close);
 		connect(p, &Platform::linkFailed, dlg, &QDialog::close);
+		connect(p, &Platform::linkCode, dlg, &QDialog::close); // shown again: keep one window
 		dlg->show();
 		dlg->raise();
 		dlg->activateWindow();

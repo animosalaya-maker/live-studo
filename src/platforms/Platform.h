@@ -72,6 +72,8 @@ public:
 	// server + key. Ends with linkChanged() or linkFailed().
 	virtual void link(QWidget *parent) = 0;
 	virtual void unlink() = 0;
+	// The user says they approved the sign-in in the browser: check now (device-code platforms).
+	virtual void checkLink() {}
 
 	// Asks for an ingest endpoint for a new broadcast. Ends with prepared() or
 	// prepareFailed(). Called right before the stream starts.

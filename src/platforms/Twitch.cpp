@@ -102,6 +102,12 @@ void Twitch::link(QWidget *)
 		      });
 }
 
+void Twitch::checkLink()
+{
+	if (m_poller)
+		m_poller->pollNow();
+}
+
 void Twitch::unlink()
 {
 	const TokenSet t = loadTokens();

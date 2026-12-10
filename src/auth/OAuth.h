@@ -101,6 +101,9 @@ public:
 	DevicePoller(int intervalSec, int expiresInSec, PollFn poll, QObject *parent = nullptr);
 	void start();
 	void stop();
+	bool active() const;
+	// ask right now instead of waiting for the next tick ("I approved it, check")
+	void pollNow();
 
 signals:
 	void expired();

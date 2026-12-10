@@ -83,6 +83,8 @@ static QNetworkRequest makeRequest(const QUrl &url, const QList<QPair<QByteArray
 {
 	QNetworkRequest req(url);
 	req.setHeader(QNetworkRequest::UserAgentHeader, QByteArray("live.studio/" LS_VERSION));
+	// without this a stalled connection never finishes, and whatever waits on it (a sign-in poll) waits forever
+	req.setTransferTimeout(30000);
 	for (const auto &h : headers)
 		req.setRawHeader(h.first, h.second);
 	return req;
@@ -303,6 +305,17 @@ void DevicePoller::start()
 void DevicePoller::stop()
 {
 	m_timer->stop();
+}
+
+bool DevicePoller::active() const
+{
+	return m_timer->isActive();
+}
+
+void DevicePoller::pollNow()
+{
+	if (m_timer->isActive())
+		tick();
 }
 
 void DevicePoller::tick()
