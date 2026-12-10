@@ -165,6 +165,16 @@ MainWindow::MainWindow()
 		});
 	}
 	connect(m_sources, &SourcesPanel::sourceSelected, this, &MainWindow::selectSource);
+	// Delete key: deletes the selected source (asks first), unless typing in a box
+	auto *del = new QShortcut(QKeySequence(Qt::Key_Delete), this);
+	del->setContext(Qt::WindowShortcut);
+	connect(del, &QShortcut::activated, this, [this]() {
+		QWidget *f = QApplication::focusWidget();
+		if (f && (f->inherits("QLineEdit") || f->inherits("QTextEdit") || f->inherits("QPlainTextEdit") ||
+			  f->inherits("QAbstractSpinBox")))
+			return;
+		m_sources->removeSelected();
+	});
 	connect(&ObsCore::get(), &ObsCore::currentSceneChanged, this, [this]() { selectSource(nullptr); });
 	connect(&ObsCore::get(), &ObsCore::canvasModeChanged, this, &MainWindow::applyCanvasMode);
 	connect(m_controls, &ControlsPanel::settingsRequested, this, [this]() { openSettings(); });

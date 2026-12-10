@@ -40,7 +40,20 @@ SourcesPanel::SourcesPanel(QWidget *parent) : QFrame(parent)
 	auto *filters = Theme::iconButton("filter", QStringLiteral("الفلاتر"));
 	auto *up = Theme::iconButton("up", QStringLiteral("لفوق"));
 	auto *down = Theme::iconButton("down", QStringLiteral("لتحت"));
-	for (auto *b : {add, remove, props, filters})
+	// hide / lock the selected source, in plain sight (also: the tick box, right-click)
+	m_eye = new QToolButton();
+	m_eye->setObjectName("icon");
+	m_eye->setText(QStringLiteral("👁"));
+	m_eye->setToolTip(QStringLiteral("إخفاء / إظهار"));
+	m_lock = new QToolButton();
+	m_lock->setObjectName("icon");
+	m_lock->setText(QStringLiteral("🔓"));
+	m_lock->setToolTip(QStringLiteral("قفل المكان"));
+	for (auto *b : {m_eye, m_lock}) {
+		b->setCursor(Qt::PointingHandCursor);
+		b->setStyleSheet(QStringLiteral("font-size:15px"));
+	}
+	for (QToolButton *b : {add, remove, props, filters, m_eye, m_lock})
 		row->addWidget(b);
 	row->addStretch();
 	row->addWidget(up);
@@ -48,12 +61,15 @@ SourcesPanel::SourcesPanel(QWidget *parent) : QFrame(parent)
 	layout->addLayout(row);
 
 	connect(remove, &QToolButton::clicked, this, &SourcesPanel::removeSelected);
+	connect(m_eye, &QToolButton::clicked, this, [this]() { toggleHidden(selectedSource()); });
+	connect(m_lock, &QToolButton::clicked, this, [this]() { toggleLocked(selectedSource()); });
 	connect(props, &QToolButton::clicked, this, [this]() { openProperties(selectedSource()); });
 	connect(filters, &QToolButton::clicked, this, [this]() { openFilters(selectedSource()); });
 	connect(up, &QToolButton::clicked, this, [this]() { move(OBS_ORDER_MOVE_UP); });
 	connect(down, &QToolButton::clicked, this, [this]() { move(OBS_ORDER_MOVE_DOWN); });
 
 	connect(m_list, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *cur) {
+		updateButtons();
 		if (!m_reloading)
 			emit sourceSelected(cur ? cur->data(Qt::UserRole).value<obs_source_t *>() : nullptr);
 	});
@@ -136,6 +152,43 @@ void SourcesPanel::reload()
 			m_list->setCurrentItem(item);
 	}
 	m_reloading = false;
+	updateButtons();
+}
+
+void SourcesPanel::updateButtons()
+{
+	obs_source_t *src = selectedSource();
+	bool visible = false, locked = false;
+	forEachItem(src, [&](obs_sceneitem_t *it, Canvas) {
+		visible = visible || obs_sceneitem_visible(it);
+		locked = locked || obs_sceneitem_locked(it);
+	});
+	m_eye->setEnabled(src);
+	m_lock->setEnabled(src);
+	m_eye->setText(!src || visible ? QStringLiteral("👁") : QStringLiteral("🙈"));
+	m_eye->setToolTip(!src || visible ? QStringLiteral("إخفاء") : QStringLiteral("إظهار"));
+	m_lock->setText(locked ? QStringLiteral("🔒") : QStringLiteral("🔓"));
+	m_lock->setToolTip(locked ? QStringLiteral("فك القفل") : QStringLiteral("قفل المكان"));
+}
+
+void SourcesPanel::toggleHidden(obs_source_t *src)
+{
+	if (!src)
+		return;
+	bool visible = false;
+	forEachItem(src, [&](obs_sceneitem_t *it, Canvas) { visible = visible || obs_sceneitem_visible(it); });
+	forEachItem(src, [visible](obs_sceneitem_t *it, Canvas) { obs_sceneitem_set_visible(it, !visible); });
+	reload();
+}
+
+void SourcesPanel::toggleLocked(obs_source_t *src)
+{
+	if (!src)
+		return;
+	bool locked = false;
+	forEachItem(src, [&](obs_sceneitem_t *it, Canvas) { locked = locked || obs_sceneitem_locked(it); });
+	forEachItem(src, [locked](obs_sceneitem_t *it, Canvas) { obs_sceneitem_set_locked(it, !locked); });
+	reload();
 }
 
 obs_source_t *SourcesPanel::selectedSource() const
@@ -163,11 +216,13 @@ void SourcesPanel::removeSelected()
 				  QStringLiteral("أكيد بدك تحذف «%1» من هالمشهد؟").arg(QT_UTF8(obs_source_get_name(src)))) !=
 	    QMessageBox::Yes)
 		return;
-	for (obs_sceneitem_t *it : ObsCore::get().items(Canvas::Wide))
-		if (obs_sceneitem_get_source(it) == src) {
-			ObsCore::get().removeSceneItem(it);
-			break;
-		}
+	obs_sceneitem_t *item = nullptr;
+	forEachItem(src, [&item](obs_sceneitem_t *it, Canvas) {
+		if (!item)
+			item = it;
+	});
+	if (item)
+		ObsCore::get().removeSceneItem(item);
 	emit sourceSelected(nullptr);
 }
 
@@ -262,6 +317,10 @@ void SourcesPanel::showItemMenu(obs_source_t *src, const QPoint &globalPos)
 			a->setEnabled(found != nullptr);
 			connect(a, &QAction::toggled, this, [found](bool on) { obs_sceneitem_set_visible(found, on); });
 		}
+
+		bool shown = false;
+		forEachItem(src, [&shown](obs_sceneitem_t *it, Canvas) { shown = shown || obs_sceneitem_visible(it); });
+		menu.addAction(shown ? QStringLiteral("إخفاء") : QStringLiteral("إظهار"), this, [this, src]() { toggleHidden(src); });
 
 		bool locked = false;
 		forEachItem(src, [&locked](obs_sceneitem_t *it, Canvas c) {
