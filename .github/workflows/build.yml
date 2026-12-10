@@ -140,6 +140,32 @@ jobs:
           name: LiveyStudio-windows-portable
           path: dist/package
 
+      # A new version number in CMakeLists.txt on main publishes itself: tag v<version>,
+      # release "Livey Studio <version>" with the installer. Same version again: nothing new.
+      - name: New version?
+        id: ver
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $m = Select-String -Path CMakeLists.txt -Pattern 'project\(live-studio VERSION ([0-9.]+)' | Select-Object -First 1
+          $v = $m.Matches[0].Groups[1].Value
+          gh release view "v$v" -R "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -eq 0) { "new=false" >> $env:GITHUB_OUTPUT; Write-Host "v$v already released" }
+          else { "new=true" >> $env:GITHUB_OUTPUT; "version=$v" >> $env:GITHUB_OUTPUT; Write-Host "releasing v$v" }
+          $global:LASTEXITCODE = 0
+
+      - name: Release (version bump on main)
+        if: steps.ver.outputs.new == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Livey Studio ${{ steps.ver.outputs.version }}
+          make_latest: true
+          files: installer/output/*.exe
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
