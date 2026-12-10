@@ -140,11 +140,12 @@ jobs:
           name: LiveyStudio-windows-portable
           path: dist/package
 
-      # A new version number in CMakeLists.txt on main publishes itself: tag v<version>,
-      # release "Livey Studio <version>" with the installer. Same version again: nothing new.
+      # A push to main whose last commit message has [release] publishes the version in
+      # CMakeLists.txt: tag v<version>, release "Livey Studio <version>" with the installer.
+      # Other pushes only build. Same version again: nothing new.
       - name: New version?
         id: ver
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
