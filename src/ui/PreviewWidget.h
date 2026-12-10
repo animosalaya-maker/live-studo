@@ -47,6 +47,12 @@ private:
 	obs_scene_t *currentScene() const;
 	obs_sceneitem_t *itemAt(const QPointF &canvasPos) const;
 	obs_sceneitem_t *itemForSource(obs_source_t *src) const;
+	// resize/crop handles of the selected item: bit flags, 0 = none
+	enum Edge { EdgeLeft = 1, EdgeRight = 2, EdgeTop = 4, EdgeBottom = 8 };
+	obs_sceneitem_t *transformableSelection() const;
+	int handleAt(obs_sceneitem_t *item, const QPointF &canvasPos, const QPointF &widgetPos) const;
+	void startTransform(obs_sceneitem_t *item, int edges, const QPointF &canvasPos, bool crop);
+	void doTransform(const QPointF &canvasPos, Qt::KeyboardModifiers mods);
 	static void draw(void *data, uint32_t cx, uint32_t cy);
 	void drawSelection(float scale);
 	void drawBox(obs_sceneitem_t *item, float r, float g, float b, float a, float scale, bool handles);
@@ -60,4 +66,11 @@ private:
 	QPointF m_dragStart;
 	vec2 m_itemStartPos{};
 	OBSSceneItem m_dragItem;
+	// while a handle is dragged: what it changes and the item as it was when the drag began
+	int m_edges = 0;
+	bool m_cropMode = false;
+	QRectF m_rect0;			  // the picture's rectangle on the canvas
+	obs_sceneitem_crop m_crop0{};	  // crop, in source pixels
+	QSizeF m_src0;			  // the source's full size
+	vec2 m_scale0{};		  // canvas units per source pixel
 };

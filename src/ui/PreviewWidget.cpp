@@ -224,7 +224,7 @@ void PreviewWidget::drawSelection(float scale)
 	}
 	if (sel)
 		if (obs_sceneitem_t *item = itemForSource(sel); item && obs_sceneitem_visible(item))
-			drawBox(item, 0.965f, 0.761f, 0.290f, 1.0f, scale, true);
+			drawBox(item, 0.965f, 0.761f, 0.290f, 1.0f, scale, !obs_sceneitem_locked(item)); // locked: a frame, no handles
 }
 
 void PreviewWidget::drawBox(obs_sceneitem_t *item, float r, float g, float b, float a, float scale, bool handles)
@@ -262,8 +262,13 @@ void PreviewWidget::drawBox(obs_sceneitem_t *item, float r, float g, float b, fl
 			gs_matrix_pop();
 		}
 		if (handles) {
-			const float hs = 8.0f / std::max(scale, 0.01f);
-			for (const vec3 &c : corners) {
+			const float hs = 9.0f / std::max(scale, 0.01f);
+			vec3 pts[8];
+			for (int i = 0; i < 4; i++) {
+				pts[i] = corners[i];
+				vec3_set(&pts[4 + i], (corners[i].x + corners[(i + 1) % 4].x) / 2, (corners[i].y + corners[(i + 1) % 4].y) / 2, 0.0f);
+			}
+			for (const vec3 &c : pts) {
 				gs_matrix_push();
 				gs_matrix_translate3f(c.x - hs / 2, c.y - hs / 2, 0.0f);
 				gs_draw_sprite(nullptr, 0, uint32_t(std::max(1.0f, hs)), uint32_t(std::max(1.0f, hs)));
@@ -285,7 +290,7 @@ obs_sceneitem_t *PreviewWidget::itemForSource(obs_source_t *src) const
 obs_sceneitem_t *PreviewWidget::itemAt(const QPointF &p) const
 {
 	for (obs_sceneitem_t *it : ObsCore::itemsOf(currentScene())) { // top-most first
-		if (!obs_sceneitem_visible(it) || obs_sceneitem_locked(it))
+		if (!obs_sceneitem_visible(it))
 			continue;
 		obs_source_t *src = obs_sceneitem_get_source(it);
 		if (!(obs_source_get_output_flags(src) & OBS_SOURCE_VIDEO))
@@ -307,18 +312,203 @@ void PreviewWidget::setSelectedSource(obs_source_t *src)
 	m_selected.store(src);
 }
 
+// The selected item, if its handles can be used: shown, not locked, not rotated or mirrored.
+obs_sceneitem_t *PreviewWidget::transformableSelection() const
+{
+	obs_source_t *sel = m_selected.load();
+	obs_sceneitem_t *item = sel ? itemForSource(sel) : nullptr;
+	if (!item || !obs_sceneitem_visible(item) || obs_sceneitem_locked(item))
+		return nullptr;
+	if (std::fmod(std::abs(obs_sceneitem_get_rot(item)), 360.0f) > 0.01f)
+		return nullptr;
+	vec2 sc;
+	obs_sceneitem_get_scale(item, &sc);
+	if (sc.x <= 0.0f || sc.y <= 0.0f)
+		return nullptr;
+	if (!obs_source_get_width(sel) || !obs_source_get_height(sel))
+		return nullptr;
+	return item;
+}
+
+int PreviewWidget::handleAt(obs_sceneitem_t *item, const QPointF &p, const QPointF &widgetPos) const
+{
+	matrix4 box;
+	obs_sceneitem_get_box_transform(item, &box);
+	vec3 a, b;
+	vec3_set(&a, 0, 0, 0);
+	vec3_set(&b, 1, 1, 0);
+	vec3_transform(&a, &a, &box);
+	vec3_transform(&b, &b, &box);
+	const float x0 = std::min(a.x, b.x), x1 = std::max(a.x, b.x), y0 = std::min(a.y, b.y), y1 = std::max(a.y, b.y);
+	// 8 screen pixels around a handle, in canvas units
+	const float tol = float(toCanvas(widgetPos + QPointF(8, 0)).x() - p.x());
+	const float px = float(p.x()), py = float(p.y()), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+	auto near = [tol](float v, float t) { return std::abs(v - t) <= tol; };
+	int e = 0;
+	if (near(px, x0))
+		e |= EdgeLeft;
+	else if (near(px, x1))
+		e |= EdgeRight;
+	else if (!near(px, mx))
+		e |= 0x100; // not on a handle column
+	if (near(py, y0))
+		e |= EdgeTop;
+	else if (near(py, y1))
+		e |= EdgeBottom;
+	else if (!near(py, my))
+		e |= 0x100;
+	if (e & 0x100)
+		return 0;
+	// the middle point itself is no handle; a column + a row = corner, a column/row + the other middle = edge
+	return e;
+}
+
+void PreviewWidget::startTransform(obs_sceneitem_t *item, int edges, const QPointF &p, bool crop)
+{
+	obs_source_t *src = obs_sceneitem_get_source(item);
+	obs_sceneitem_get_crop(item, &m_crop0);
+	m_src0 = QSizeF(obs_source_get_width(src), obs_source_get_height(src));
+	const float cw = std::max(1.0f, float(m_src0.width()) - m_crop0.left - m_crop0.right);
+	const float ch = std::max(1.0f, float(m_src0.height()) - m_crop0.top - m_crop0.bottom);
+	// where the picture really is (a "fit" box can be bigger than the picture inside it)
+	matrix4 draw;
+	obs_sceneitem_get_draw_transform(item, &draw);
+	vec3 a, b;
+	vec3_set(&a, 0, 0, 0);
+	vec3_set(&b, cw, ch, 0);
+	vec3_transform(&a, &a, &draw);
+	vec3_transform(&b, &b, &draw);
+	m_rect0 = QRectF(QPointF(std::min(a.x, b.x), std::min(a.y, b.y)), QPointF(std::max(a.x, b.x), std::max(a.y, b.y)));
+	vec2_set(&m_scale0, float(m_rect0.width()) / cw, float(m_rect0.height()) / ch);
+	// from here on the item is plain: its top-left at pos, its size = scale × picture, like OBS's free transform
+	obs_sceneitem_defer_update_begin(item);
+	obs_sceneitem_set_bounds_type(item, OBS_BOUNDS_NONE);
+	obs_sceneitem_set_alignment(item, OBS_ALIGN_LEFT | OBS_ALIGN_TOP);
+	obs_sceneitem_set_scale(item, &m_scale0);
+	vec2 pos;
+	vec2_set(&pos, float(m_rect0.left()), float(m_rect0.top()));
+	obs_sceneitem_set_pos(item, &pos);
+	obs_sceneitem_defer_update_end(item);
+
+	m_dragging = true;
+	m_dragItem = item;
+	m_dragStart = p;
+	m_edges = edges;
+	m_cropMode = crop;
+}
+
+void PreviewWidget::doTransform(const QPointF &p, Qt::KeyboardModifiers mods)
+{
+	obs_sceneitem_t *item = m_dragItem;
+	const float dx = float(p.x() - m_dragStart.x()), dy = float(p.y() - m_dragStart.y());
+	const bool L = m_edges & EdgeLeft, R = m_edges & EdgeRight, T = m_edges & EdgeTop, B = m_edges & EdgeBottom;
+
+	if (m_cropMode) {
+		// Alt: cut the picture's sides off (in source pixels), the rest stays where it is
+		const float sx = m_scale0.x, sy = m_scale0.y;
+		const int W = int(m_src0.width()), H = int(m_src0.height());
+		obs_sceneitem_crop c = m_crop0;
+		if (L)
+			c.left = std::clamp(int(std::lround(m_crop0.left + dx / sx)), 0, W - m_crop0.right - 4);
+		if (R)
+			c.right = std::clamp(int(std::lround(m_crop0.right - dx / sx)), 0, W - m_crop0.left - 4);
+		if (T)
+			c.top = std::clamp(int(std::lround(m_crop0.top + dy / sy)), 0, H - m_crop0.bottom - 4);
+		if (B)
+			c.bottom = std::clamp(int(std::lround(m_crop0.bottom - dy / sy)), 0, H - m_crop0.top - 4);
+		vec2 pos;
+		vec2_set(&pos, float(m_rect0.left()) + (c.left - m_crop0.left) * sx, float(m_rect0.top()) + (c.top - m_crop0.top) * sy);
+		obs_sceneitem_defer_update_begin(item);
+		obs_sceneitem_set_crop(item, &c);
+		obs_sceneitem_set_pos(item, &pos);
+		obs_sceneitem_defer_update_end(item);
+		return;
+	}
+
+	float x0 = float(m_rect0.left()), x1 = float(m_rect0.right()), y0 = float(m_rect0.top()), y1 = float(m_rect0.bottom());
+	if (L)
+		x0 += dx;
+	if (R)
+		x1 += dx;
+	if (T)
+		y0 += dy;
+	if (B)
+		y1 += dy;
+	// the moving sides stick to the picture's edges (Ctrl: no sticking)
+	if (!(mods & Qt::ControlModifier)) {
+		const QSizeF base = baseSize();
+		const float snap = 10.0f, bw = float(base.width()), bh = float(base.height());
+		auto stick = [snap](float &v, float a, float b) {
+			if (std::abs(v - a) < snap)
+				v = a;
+			else if (std::abs(v - b) < snap)
+				v = b;
+		};
+		if (L)
+			stick(x0, 0, bw);
+		if (R)
+			stick(x1, 0, bw);
+		if (T)
+			stick(y0, 0, bh);
+		if (B)
+			stick(y1, 0, bh);
+	}
+	const float minSize = 8.0f;
+	if (L)
+		x0 = std::min(x0, x1 - minSize);
+	if (R)
+		x1 = std::max(x1, x0 + minSize);
+	if (T)
+		y0 = std::min(y0, y1 - minSize);
+	if (B)
+		y1 = std::max(y1, y0 + minSize);
+	// a corner keeps the shape (Shift: free, like OBS); a side stretches one way
+	if ((L || R) && (T || B) && !(mods & Qt::ShiftModifier)) {
+		const float w0 = float(m_rect0.width()), h0 = float(m_rect0.height());
+		float w = x1 - x0, h = y1 - y0;
+		if (w / w0 > h / h0)
+			h = w * h0 / w0;
+		else
+			w = h * w0 / h0;
+		if (L)
+			x0 = x1 - w;
+		else
+			x1 = x0 + w;
+		if (T)
+			y0 = y1 - h;
+		else
+			y1 = y0 + h;
+	}
+	const float cw = std::max(1.0f, float(m_src0.width()) - m_crop0.left - m_crop0.right);
+	const float ch = std::max(1.0f, float(m_src0.height()) - m_crop0.top - m_crop0.bottom);
+	vec2 sc, pos;
+	vec2_set(&sc, (x1 - x0) / cw, (y1 - y0) / ch);
+	vec2_set(&pos, x0, y0);
+	obs_sceneitem_defer_update_begin(item);
+	obs_sceneitem_set_scale(item, &sc);
+	obs_sceneitem_set_pos(item, &pos);
+	obs_sceneitem_defer_update_end(item);
+}
+
 void PreviewWidget::mousePressEvent(QMouseEvent *e)
 {
 	if (!m_interactive || e->button() != Qt::LeftButton)
 		return QWidget::mousePressEvent(e);
 	const QPointF p = toCanvas(e->position());
+	// a handle of the selected item: resize it (Alt: crop it)
+	if (obs_sceneitem_t *sel = transformableSelection())
+		if (const int edges = handleAt(sel, p, e->position())) {
+			startTransform(sel, edges, p, e->modifiers() & Qt::AltModifier);
+			return;
+		}
 	obs_sceneitem_t *item = itemAt(p);
 	obs_source_t *src = item ? obs_sceneitem_get_source(item) : nullptr;
 	m_selected.store(src);
 	emit sourceSelected(src);
-	if (item) {
+	if (item && !obs_sceneitem_locked(item)) { // a locked item can be picked, never moved
 		m_dragging = true;
 		m_dragItem = item;
+		m_edges = 0;
 		m_dragStart = p;
 		obs_sceneitem_get_pos(item, &m_itemStartPos);
 	}
@@ -326,9 +516,29 @@ void PreviewWidget::mousePressEvent(QMouseEvent *e)
 
 void PreviewWidget::mouseMoveEvent(QMouseEvent *e)
 {
-	if (!m_dragging || !m_dragItem)
+	if (!m_dragging || !m_dragItem) {
+		// show which way a handle pulls
+		Qt::CursorShape shape = Qt::ArrowCursor;
+		if (m_interactive)
+			if (obs_sceneitem_t *sel = transformableSelection()) {
+				const int h = handleAt(sel, toCanvas(e->position()), e->position());
+				const bool horiz = h & (EdgeLeft | EdgeRight), vert = h & (EdgeTop | EdgeBottom);
+				if (horiz && vert)
+					shape = (h == (EdgeLeft | EdgeTop) || h == (EdgeRight | EdgeBottom)) ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor;
+				else if (horiz)
+					shape = Qt::SizeHorCursor;
+				else if (vert)
+					shape = Qt::SizeVerCursor;
+			}
+		if (cursor().shape() != shape)
+			setCursor(shape);
 		return QWidget::mouseMoveEvent(e);
+	}
 	const QPointF p = toCanvas(e->position());
+	if (m_edges) {
+		doTransform(p, e->modifiers());
+		return;
+	}
 	vec2 pos;
 	vec2_set(&pos, m_itemStartPos.x + float(p.x() - m_dragStart.x()), m_itemStartPos.y + float(p.y() - m_dragStart.y()));
 	// snap to the canvas edges (within 10 px)
@@ -339,7 +549,10 @@ void PreviewWidget::mouseMoveEvent(QMouseEvent *e)
 		vec2 scale;
 		obs_sceneitem_get_scale(m_dragItem, &scale);
 		obs_source_t *src = obs_sceneitem_get_source(m_dragItem);
-		vec2_set(&size, obs_source_get_width(src) * scale.x, obs_source_get_height(src) * scale.y);
+		obs_sceneitem_crop c;
+		obs_sceneitem_get_crop(m_dragItem, &c);
+		vec2_set(&size, float(int(obs_source_get_width(src)) - c.left - c.right) * scale.x,
+			 float(int(obs_source_get_height(src)) - c.top - c.bottom) * scale.y);
 	}
 	const float snap = 10.0f;
 	if (std::abs(pos.x) < snap)
@@ -367,6 +580,7 @@ void PreviewWidget::mouseReleaseEvent(QMouseEvent *e)
 {
 	m_dragging = false;
 	m_dragItem = nullptr;
+	m_edges = 0;
 	QWidget::mouseReleaseEvent(e);
 }
 
