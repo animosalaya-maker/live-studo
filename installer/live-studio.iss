@@ -3,7 +3,7 @@
 ; Built by CI:  ISCC.exe /DSourceDir=<package folder> /DAppVersion=<x.y.z> live-studio.iss
 
 #ifndef AppVersion
-  #define AppVersion "0.2.5"
+  #define AppVersion "0.2.6"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\package"

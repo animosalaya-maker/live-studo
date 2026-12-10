@@ -331,9 +331,25 @@ void LivelyWindow::addPage(const QString &page, int width, int height)
 				continue;
 			OBSDataAutoRelease st = obs_source_get_settings(s);
 			if (QString::fromUtf8(obs_data_get_string(st, "url")) == page) {
+				// one Livey scene shows everything added on the site: refresh it instead of a second copy
+				if (obs_data_get_int(st, "width") != width || obs_data_get_int(st, "height") != height) {
+					OBSDataAutoRelease upd = obs_data_create();
+					obs_data_set_int(upd, "width", width);
+					obs_data_set_int(upd, "height", height);
+					obs_source_update(s, upd);
+				}
+				if (obs_properties_t *props = obs_source_properties(s)) {
+					if (obs_property_t *p = obs_properties_get(props, "refreshnocache"))
+						obs_property_button_clicked(p, s);
+					obs_properties_destroy(props);
+				}
+				for (Canvas cc : {Canvas::Wide, Canvas::Tall})
+					for (obs_sceneitem_t *other : ObsCore::get().items(cc))
+						if (obs_sceneitem_get_source(other) == s)
+							obs_sceneitem_set_visible(other, true);
 				QMessageBox::information(this, QStringLiteral("لايفي"),
-							 QStringLiteral("مشهد لايفي موجود أصلاً بالمشهد الحالي (باسم «%1»).")
-								 .arg(QString::fromUtf8(obs_source_get_name(s))));
+							 QStringLiteral("مشهد لايفي موجود بالبث، وتحدّث هلأ ✅\n"
+									"كل شي بتضيفه هون بيطلع بنفس المشهد: بس كبّس «حفظ» بلايفي."));
 				return;
 			}
 		}
