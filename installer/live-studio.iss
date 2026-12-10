@@ -33,6 +33,8 @@ SolidCompression=yes
 WizardStyle=modern
 LicenseFile=..\LICENSE
 CloseApplications=yes
+; only our own programs: apps that merely load the virtual camera (Chrome…) are not asked to close
+CloseApplicationsFilter=*.exe
 
 [Languages]
 Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
@@ -43,7 +45,9 @@ Name: "desktopicon"; Description: "أيقونة على سطح المكتب"; Gro
 Name: "recordicon"; Description: "اختصار «تسجيل فوري» (Ctrl+Alt+R): يفتح البرنامج ويبلّش التسجيل"; GroupDescription: "اختصارات:"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "obs-virtualcam-module*.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
+; the virtual camera is loaded by any app that lists cameras (Chrome, NVIDIA Broadcast…): if it is in use it is replaced at the next restart instead of stopping setup
+Source: "{#SourceDir}\data\obs-plugins\win-dshow\obs-virtualcam-module*.dll"; DestDir: "{app}\data\obs-plugins\win-dshow"; Flags: ignoreversion restartreplace uninsrestartdelete skipifsourcedoesntexist
 Source: "{#SourceDir}\..\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall skipifsourcedoesntexist
 
 ; shortcuts from versions before the Livey Studio name
