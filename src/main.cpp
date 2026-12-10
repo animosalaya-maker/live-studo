@@ -19,6 +19,33 @@
 #include <QTranslator>
 #include <cstdarg>
 #include <cstdio>
+#ifdef _WIN32
+#include <QWidget>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
+
+// The app's own windows stay out of screen captures (like OBS's "hide from
+// capture"): capturing the whole screen into the stream must not show the
+// app itself, which would repeat the preview inside the preview.
+// Windows 10 2004 and later; older Windows just ignore it.
+class HideFromCapture : public QObject {
+protected:
+	bool eventFilter(QObject *o, QEvent *e) override
+	{
+		if (e->type() == QEvent::Show && o->isWidgetType()) {
+			auto *w = static_cast<QWidget *>(o);
+			if (w->isWindow())
+				SetWindowDisplayAffinity(reinterpret_cast<HWND>(w->winId()), WDA_EXCLUDEFROMCAPTURE);
+		}
+		return false;
+	}
+};
+#endif
 
 // ---------------------------------------------------------------- logging
 
@@ -99,6 +126,7 @@ int main(int argc, char *argv[])
 	// (../../obs-plugins/64bit, ../../data), so always run from the exe folder,
 	// also when started from a shortcut or another folder.
 	QDir::setCurrent(QApplication::applicationDirPath());
+	app.installEventFilter(new HideFromCapture);
 #endif
 	if (args.contains("--after-restart")) {
 		// restarted by the app itself (e.g. scenes downloaded from the account):
