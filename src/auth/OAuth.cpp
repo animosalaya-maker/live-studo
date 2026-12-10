@@ -277,7 +277,7 @@ void LoopbackOAuth::exchange(const QString &code)
 		}
 		const TokenSet t = TokenSet::fromReply(body);
 		if (!t.valid())
-			emit failed(QStringLiteral("ما وصل رمز الدخول."));
+			emit failed(Net::errorMessage(body, QStringLiteral("ما وصل رمز الدخول.")));
 		else
 			emit finished(t);
 	});

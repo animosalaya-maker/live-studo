@@ -79,6 +79,8 @@ jobs:
           LS_TWITCH_CLIENT_ID: ${{ secrets.LS_TWITCH_CLIENT_ID }}
           LS_FACEBOOK_APP_ID: ${{ secrets.LS_FACEBOOK_APP_ID }}
           LS_FACEBOOK_CLIENT_TOKEN: ${{ secrets.LS_FACEBOOK_CLIENT_TOKEN }}
+          LS_TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          LS_TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
             "-DCMAKE_PREFIX_PATH=C:/obs/cmake;C:/obs;$env:QT_ROOT_DIR" `
@@ -86,7 +88,9 @@ jobs:
             "-DLS_GOOGLE_CLIENT_SECRET=$env:LS_GOOGLE_CLIENT_SECRET" `
             "-DLS_TWITCH_CLIENT_ID=$env:LS_TWITCH_CLIENT_ID" `
             "-DLS_FACEBOOK_APP_ID=$env:LS_FACEBOOK_APP_ID" `
-            "-DLS_FACEBOOK_CLIENT_TOKEN=$env:LS_FACEBOOK_CLIENT_TOKEN"
+            "-DLS_FACEBOOK_CLIENT_TOKEN=$env:LS_FACEBOOK_CLIENT_TOKEN" `
+            "-DLS_TIKTOK_CLIENT_KEY=$env:LS_TIKTOK_CLIENT_KEY" `
+            "-DLS_TIKTOK_CLIENT_SECRET=$env:LS_TIKTOK_CLIENT_SECRET"
           cmake --build build --config RelWithDebInfo --parallel
 
       - name: Package

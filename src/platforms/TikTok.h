@@ -51,10 +51,19 @@ private:
 	void stopChat();
 	void reload();
 	void problem();
+	QString keyAccountName() const;
 	bool producerMode() const { return setting("producer") == QStringLiteral("1"); }
 	void openProducer(bool forStream, QWidget *parent);
 	void closeProducer();
 	void askUsername(QWidget *parent);
+	// "Sign in with TikTok" (Login Kit): the user signs in on TikTok's own
+	// page in the browser; the app gets the account's name and picture
+	// (user.info.basic), not a stream key. The key still comes from the
+	// Producer page or is typed in.
+	bool loginConfigured() const;
+	bool signedIn() const;
+	void signIn(QWidget *parent);
+	void chooseKeyWay(QWidget *parent, const QString &intro);
 
 	QPointer<QWidget> m_prodHost;
 	QCefWidget *m_prodWeb = nullptr;

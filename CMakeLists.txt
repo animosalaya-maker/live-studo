@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(live-studio VERSION 0.2.1 LANGUAGES C CXX)
+project(live-studio VERSION 0.2.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,6 +18,8 @@ set(LS_GOOGLE_CLIENT_SECRET "" CACHE STRING "Google OAuth client secret (Desktop
 set(LS_TWITCH_CLIENT_ID "" CACHE STRING "Twitch application client ID (public client, device flow)")
 set(LS_FACEBOOK_APP_ID "" CACHE STRING "Meta app ID (Login for Devices)")
 set(LS_FACEBOOK_CLIENT_TOKEN "" CACHE STRING "Meta app client token (Login for Devices)")
+set(LS_TIKTOK_CLIENT_KEY "" CACHE STRING "TikTok for Developers client key (Login Kit, desktop)")
+set(LS_TIKTOK_CLIENT_SECRET "" CACHE STRING "TikTok for Developers client secret (Login Kit, desktop)")
 
 configure_file(src/app/BuildConfig.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/app/BuildConfig.h @ONLY)
 

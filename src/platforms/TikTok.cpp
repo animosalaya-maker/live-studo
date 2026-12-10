@@ -1,5 +1,7 @@
 #include "TikTok.h"
 
+#include "app/BuildConfig.h"
+#include "auth/OAuth.h"
 #include "auth/TokenStore.h"
 #include "ui/LivelyCef.hpp"
 #include "ui/LivelyWindow.h"
@@ -11,6 +13,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPointer>
 #include <QPushButton>
 #include <QDateTime>
 #include <algorithm>
@@ -161,6 +164,17 @@ void TikTok::unlink()
 	stopChat();
 	closeProducer();
 	setSetting("producer", {});
+	const TokenSet t = loadTokens();
+	if (t.valid() && loginConfigured()) {
+		QUrlQuery q;
+		q.addQueryItem("client_key", LS_TIKTOK_CLIENT_KEY);
+		q.addQueryItem("client_secret", LS_TIKTOK_CLIENT_SECRET);
+		q.addQueryItem("token", t.access);
+		Net::postForm(QUrl("https://open.tiktokapis.com/v2/oauth/revoke/"), q, {},
+			      [](bool, int, const QJsonObject &, const QString &) {});
+	}
+	clearTokens();
+	setSetting("tt_name", {});
 	KeyPlatform::unlink();
 }
 
@@ -310,6 +324,12 @@ bool TikTok::isLinked() const
 
 QString TikTok::accountName() const
 {
+	const QString who = signedIn() && !setting("tt_name").isEmpty() ? setting("tt_name") + QStringLiteral(" · ") : QString();
+	return who + keyAccountName();
+}
+
+QString TikTok::keyAccountName() const
+{
 	if (producerMode())
 		return username().isEmpty() ? QStringLiteral("مربوط بصفحة تيك توك، المفتاح بينسحب لحاله مع كل بث")
 					    : QStringLiteral("@%1 · المفتاح بينسحب لحاله مع كل بث").arg(username());
@@ -321,7 +341,80 @@ int TikTok::prepareTimeoutMs() const
 	return producerMode() ? 180000 : KeyPlatform::prepareTimeoutMs();
 }
 
+bool TikTok::loginConfigured() const
+{
+	return QString(LS_TIKTOK_CLIENT_KEY).size() > 0 && QString(LS_TIKTOK_CLIENT_SECRET).size() > 0;
+}
+
+bool TikTok::signedIn() const
+{
+	return loadTokens().valid();
+}
+
 void TikTok::link(QWidget *parent)
+{
+	if (loginConfigured() && !signedIn()) {
+		QMessageBox box(parent);
+		box.setWindowTitle(QStringLiteral("ربط تيك توك"));
+		box.setText(QStringLiteral("سجّل دخول بحساب تيك توك"));
+		box.setInformativeText(QStringLiteral("بتنفتح صفحة تيك توك بالمتصفح، بتسجّل دخول هونيك وبتوافق، وبترجع للبرنامج.\n"
+						      "البرنامج ما بيشوف كلمة السر تبعك."));
+		QPushButton *login = box.addButton(QStringLiteral("فوت بحساب تيك توك"), QMessageBox::AcceptRole);
+		QPushButton *skip = box.addButton(QStringLiteral("بدون تسجيل دخول"), QMessageBox::ActionRole);
+		box.addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
+		box.exec();
+		if (box.clickedButton() == login)
+			signIn(parent);
+		else if (box.clickedButton() == skip)
+			chooseKeyWay(parent, {});
+		return;
+	}
+	chooseKeyWay(parent, {});
+}
+
+void TikTok::signIn(QWidget *parent)
+{
+	LoopbackOAuth::Config cfg;
+	cfg.authUrl = QStringLiteral("https://www.tiktok.com/v2/auth/authorize/");
+	cfg.tokenUrl = QStringLiteral("https://open.tiktokapis.com/v2/oauth/token/");
+	cfg.clientIdParam = QStringLiteral("client_key");
+	cfg.clientId = LS_TIKTOK_CLIENT_KEY;
+	cfg.clientSecret = LS_TIKTOK_CLIENT_SECRET;
+	cfg.scopes = {QStringLiteral("user.info.basic")};
+	cfg.scopeSeparator = QStringLiteral(",");
+	cfg.port = 53682; // must match the redirect URI registered with TikTok
+	cfg.redirectPath = QStringLiteral("/tiktok/callback");
+	cfg.hexChallenge = true; // TikTok's desktop PKCE wants the SHA-256 in hex
+
+	auto *flow = new LoopbackOAuth(cfg, this);
+	emit linkProgress(QStringLiteral("كمّل تسجيل الدخول بتيك توك بالمتصفح…"));
+	QPointer<QWidget> owner(parent);
+	connect(flow, &LoopbackOAuth::failed, this, [this, flow](const QString &m) {
+		flow->deleteLater();
+		emit linkFailed(QStringLiteral("تيك توك: ") + m);
+	});
+	connect(flow, &LoopbackOAuth::finished, this, [this, flow, owner](const TokenSet &t) {
+		flow->deleteLater();
+		saveTokens(t);
+		Net::getJson(QUrl("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url"),
+			     {{"Authorization", "Bearer " + t.access.toUtf8()}},
+			     [this, owner](bool ok, int, const QJsonObject &body, const QString &err) {
+				     const QJsonObject user = body["data"].toObject()["user"].toObject();
+				     const QString name = user["display_name"].toString();
+				     if (!ok || user.isEmpty()) {
+					     clearTokens();
+					     emit linkFailed(QStringLiteral("تيك توك: ما قدرنا نجيب معلومات الحساب. ") + err);
+					     return;
+				     }
+				     setSetting("tt_name", name);
+				     emit linkChanged();
+				     chooseKeyWay(owner, QStringLiteral("أهلين %1 👋 سجّلت دخول بتيك توك.").arg(name));
+			     });
+	});
+	flow->start();
+}
+
+void TikTok::chooseKeyWay(QWidget *parent, const QString &intro)
 {
 	if (!LivelyWindow::browser()) { // no built-in browser in this build
 		KeyPlatform::link(parent);
@@ -329,12 +422,13 @@ void TikTok::link(QWidget *parent)
 	}
 	QMessageBox box(parent);
 	box.setWindowTitle(QStringLiteral("ربط تيك توك"));
-	box.setText(QStringLiteral("كيف بدك تربط تيك توك؟"));
+	box.setText(intro.isEmpty() ? QStringLiteral("كيف بدك تربط تيك توك؟")
+				    : intro + QStringLiteral("\nهلأ مفتاح البث: كيف بدك تجيبه؟"));
 	box.setInformativeText(QStringLiteral("الأسهل: بتفوت على تيك توك مرة وحدة جوّا البرنامج، وكل ما تبلّش بث البرنامج بياخد المفتاح الجديد لحاله.\n"
 					      "(بدها حساب عنده مفتاح بث بصفحة LIVE Producer تبع تيك توك)"));
 	QPushButton *page = box.addButton(QStringLiteral("فوت على تيك توك (مرة وحدة)"), QMessageBox::AcceptRole);
 	QPushButton *manual = box.addButton(QStringLiteral("حط المفتاح بإيدي"), QMessageBox::ActionRole);
-	box.addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
+	box.addButton(intro.isEmpty() ? QStringLiteral("إلغاء") : QStringLiteral("بعدين"), QMessageBox::RejectRole);
 	box.exec();
 	if (box.clickedButton() == manual) {
 		setSetting("producer", {});
