@@ -33,6 +33,7 @@ private:
 	void openProperties(obs_source_t *src);
 	void openFilters(obs_source_t *src);
 	void move(obs_order_movement dir);
+	void applyListOrder();
 	void forEachItem(obs_source_t *src, const std::function<void(obs_sceneitem_t *, Canvas)> &fn);
 
 	QListWidget *m_list;

@@ -9,6 +9,7 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QListWidget>
+#include <algorithm>
 #include <QMenu>
 #include <QMessageBox>
 #include <QToolButton>
@@ -27,6 +28,14 @@ SourcesPanel::SourcesPanel(QWidget *parent) : QFrame(parent)
 
 	m_list = new QListWidget();
 	m_list->setContextMenuPolicy(Qt::CustomContextMenu);
+	// drag a source up or down: higher in the list = in front in the picture
+	m_list->setDragDropMode(QAbstractItemView::InternalMove);
+	m_list->setDefaultDropAction(Qt::MoveAction);
+	m_list->setToolTip(QStringLiteral("اسحب المصدر لفوق ليطلع قدّام، أو لتحت ليصير ورا."));
+	connect(m_list->model(), &QAbstractItemModel::rowsMoved, this, [this]() {
+		if (!m_reloading)
+			QMetaObject::invokeMethod(this, [this]() { applyListOrder(); }, Qt::QueuedConnection);
+	});
 	layout->addWidget(m_list, 1);
 
 	auto *row = new QHBoxLayout();
@@ -236,6 +245,31 @@ void SourcesPanel::openFilters(obs_source_t *src)
 {
 	if (src)
 		(new FiltersDialog(src, window()))->show();
+}
+
+// Put the scene's items in the order the list now shows (top row = front), on both canvases.
+void SourcesPanel::applyListOrder()
+{
+	std::vector<obs_source_t *> wanted; // front first
+	for (int i = 0; i < m_list->count(); i++)
+		wanted.push_back(m_list->item(i)->data(Qt::UserRole).value<obs_source_t *>());
+	for (Canvas c : {Canvas::Wide, Canvas::Tall}) {
+		const std::vector<obs_sceneitem_t *> items = ObsCore::get().items(c); // front first
+		std::vector<obs_sceneitem_t *> order;
+		for (obs_source_t *src : wanted)
+			for (obs_sceneitem_t *it : items)
+				if (obs_sceneitem_get_source(it) == src) {
+					order.push_back(it);
+					break;
+				}
+		for (obs_sceneitem_t *it : items) // anything not in the list keeps its place behind
+			if (std::find(order.begin(), order.end(), it) == order.end())
+				order.push_back(it);
+		// position 0 is the back: place from the back forwards
+		const int n = int(order.size());
+		for (int i = n - 1; i >= 0; i--)
+			obs_sceneitem_set_order_position(order[i], n - 1 - i);
+	}
 }
 
 void SourcesPanel::move(obs_order_movement dir)
