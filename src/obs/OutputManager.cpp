@@ -294,7 +294,7 @@ static QString stopMessage(int code, const QString &err)
 	case OBS_OUTPUT_CONNECT_FAILED:
 		return QStringLiteral("ما قدرنا نتصل بالخادم. تأكد من الإنترنت.");
 	case OBS_OUTPUT_INVALID_STREAM:
-		return QStringLiteral("الخادم رفض مفتاح البث.");
+		return QStringLiteral("المنصة رفضت مفتاح البث: غلط أو انتهت صلاحيته. حط مفتاح جديد من الإعدادات ← الحسابات.");
 	case OBS_OUTPUT_DISCONNECTED:
 		return QStringLiteral("انقطع الاتصال بالخادم.");
 	case OBS_OUTPUT_NO_SPACE:
