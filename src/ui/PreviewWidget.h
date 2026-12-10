@@ -49,6 +49,7 @@ private:
 	obs_sceneitem_t *itemForSource(obs_source_t *src) const;
 	static void draw(void *data, uint32_t cx, uint32_t cy);
 	void drawSelection(float scale);
+	void drawBox(obs_sceneitem_t *item, float r, float g, float b, float a, float scale, bool handles);
 
 	Canvas m_canvas = Canvas::Wide;
 	OBSSource m_source; // set = single-source preview

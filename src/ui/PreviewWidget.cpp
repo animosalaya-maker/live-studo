@@ -180,31 +180,66 @@ void PreviewWidget::draw(void *data, uint32_t cx, uint32_t cy)
 			obs_render_main_texture();
 		else if (obs_view_t *view = ObsCore::get().tallView())
 			obs_view_render(view);
-		if (self->m_interactive)
-			self->drawSelection(scale);
 	}
 
 	gs_projection_pop();
 	gs_viewport_pop();
+
+	// outlines over the whole preview, not only the picture: an item moved past the edge
+	// still shows where it is and can be grabbed back
+	if (!self->m_source && self->m_interactive && scale > 0.0f) {
+		gs_viewport_push();
+		gs_projection_push();
+		gs_ortho(-float(x) / scale, float(int(cx) - x) / scale, -float(y) / scale, float(int(cy) - y) / scale, -100.0f, 100.0f);
+		gs_set_viewport(0, 0, int(cx), int(cy));
+		self->drawSelection(scale);
+		gs_projection_pop();
+		gs_viewport_pop();
+	}
 }
 
 void PreviewWidget::drawSelection(float scale)
 {
 	obs_source_t *sel = m_selected.load();
-	if (!sel)
-		return;
-	obs_sceneitem_t *item = itemForSource(sel);
-	if (!item || !obs_sceneitem_visible(item))
-		return;
+	const QSizeF base = baseSize();
+	for (obs_sceneitem_t *it : ObsCore::itemsOf(currentScene())) {
+		if (!obs_sceneitem_visible(it) || obs_sceneitem_get_source(it) == sel)
+			continue;
+		if (!(obs_source_get_output_flags(obs_sceneitem_get_source(it)) & OBS_SOURCE_VIDEO))
+			continue;
+		// a faint frame for items that reach past the picture's edge
+		matrix4 box;
+		obs_sceneitem_get_box_transform(it, &box);
+		bool outside = false;
+		const float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+		for (const auto &q : uv) {
+			vec3 c;
+			vec3_set(&c, q[0], q[1], 0.0f);
+			vec3_transform(&c, &c, &box);
+			if (c.x < -1.0f || c.y < -1.0f || c.x > float(base.width()) + 1.0f || c.y > float(base.height()) + 1.0f)
+				outside = true;
+		}
+		if (outside)
+			drawBox(it, 0.965f, 0.761f, 0.290f, 0.45f, scale, false);
+	}
+	if (sel)
+		if (obs_sceneitem_t *item = itemForSource(sel); item && obs_sceneitem_visible(item))
+			drawBox(item, 0.965f, 0.761f, 0.290f, 1.0f, scale, true);
+}
 
+void PreviewWidget::drawBox(obs_sceneitem_t *item, float r, float g, float b, float a, float scale, bool handles)
+{
 	matrix4 box;
 	obs_sceneitem_get_box_transform(item, &box);
 
 	gs_effect_t *solid = obs_get_base_effect(OBS_EFFECT_SOLID);
 	gs_eparam_t *color = gs_effect_get_param_by_name(solid, "color");
-	vec4 gold;
-	vec4_set(&gold, 0.965f, 0.761f, 0.290f, 1.0f);
-	gs_effect_set_vec4(color, &gold);
+	vec4 col;
+	vec4_set(&col, r, g, b, a);
+	gs_effect_set_vec4(color, &col);
+	gs_blend_state_push();
+	gs_enable_blending(true);
+	gs_blend_function(GS_BLEND_SRCALPHA, GS_BLEND_INVSRCALPHA);
 
 	// thickness of 2 screen pixels, in canvas units
 	const float t = 2.0f / std::max(scale, 0.01f);
@@ -217,24 +252,26 @@ void PreviewWidget::drawSelection(float scale)
 
 	while (gs_effect_loop(solid, "Solid")) {
 		for (int i = 0; i < 4; i++) {
-			const vec3 &a = corners[i];
-			const vec3 &b = corners[(i + 1) % 4];
-			const float minX = std::min(a.x, b.x) - t / 2, minY = std::min(a.y, b.y) - t / 2;
-			const float w = std::max(std::abs(b.x - a.x), t), h = std::max(std::abs(b.y - a.y), t);
+			const vec3 &p = corners[i];
+			const vec3 &q = corners[(i + 1) % 4];
+			const float minX = std::min(p.x, q.x) - t / 2, minY = std::min(p.y, q.y) - t / 2;
+			const float w = std::max(std::abs(q.x - p.x), t), h = std::max(std::abs(q.y - p.y), t);
 			gs_matrix_push();
 			gs_matrix_translate3f(minX, minY, 0.0f);
 			gs_draw_sprite(nullptr, 0, uint32_t(std::max(1.0f, w)), uint32_t(std::max(1.0f, h)));
 			gs_matrix_pop();
 		}
-		// corner handles
-		const float hs = 8.0f / std::max(scale, 0.01f);
-		for (const vec3 &c : corners) {
-			gs_matrix_push();
-			gs_matrix_translate3f(c.x - hs / 2, c.y - hs / 2, 0.0f);
-			gs_draw_sprite(nullptr, 0, uint32_t(std::max(1.0f, hs)), uint32_t(std::max(1.0f, hs)));
-			gs_matrix_pop();
+		if (handles) {
+			const float hs = 8.0f / std::max(scale, 0.01f);
+			for (const vec3 &c : corners) {
+				gs_matrix_push();
+				gs_matrix_translate3f(c.x - hs / 2, c.y - hs / 2, 0.0f);
+				gs_draw_sprite(nullptr, 0, uint32_t(std::max(1.0f, hs)), uint32_t(std::max(1.0f, hs)));
+				gs_matrix_pop();
+			}
 		}
 	}
+	gs_blend_state_pop();
 }
 
 obs_sceneitem_t *PreviewWidget::itemForSource(obs_source_t *src) const
@@ -313,6 +350,10 @@ void PreviewWidget::mouseMoveEvent(QMouseEvent *e)
 		pos.x = float(base.width()) - size.x;
 	if (std::abs(pos.y + size.y - float(base.height())) < snap)
 		pos.y = float(base.height()) - size.y;
+	// never let it go all the way off the picture: at least 60 px (or a quarter of it) stays on
+	const float keepX = std::min(60.0f, std::abs(size.x) / 4.0f), keepY = std::min(60.0f, std::abs(size.y) / 4.0f);
+	pos.x = std::clamp(pos.x, keepX - std::abs(size.x), float(base.width()) - keepX);
+	pos.y = std::clamp(pos.y, keepY - std::abs(size.y), float(base.height()) - keepY);
 	if (obs_sceneitem_get_alignment(m_dragItem) == (OBS_ALIGN_LEFT | OBS_ALIGN_TOP))
 		obs_sceneitem_set_pos(m_dragItem, &pos);
 	else {
